@@ -1,7 +1,3 @@
-import "server-only";
-
-import { database } from "@/lib/db";
-
 export type ChatRole = "user" | "assistant";
 
 export interface ChatMessage {
@@ -9,65 +5,61 @@ export interface ChatMessage {
   content: string;
 }
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const MAX_HISTORY_MESSAGES = 40;
+export const MAX_MESSAGE_LENGTH = 8000;
 
-export function isConversationId(value: string): boolean {
-  return UUID_PATTERN.test(value);
+function isChatRole(value: unknown): value is ChatRole {
+  return value === "user" || value === "assistant";
 }
 
-export async function createConversation(): Promise<string> {
-  const result = await database().query<{ id: string }>(
-    `INSERT INTO conversations DEFAULT VALUES RETURNING id::text AS id`,
-  );
-  return result.rows[0].id;
-}
+/** Validate and truncate client-supplied prior turns for Gemini context. */
+export function normalizeHistory(
+  value: unknown,
+  limit = MAX_HISTORY_MESSAGES,
+): ChatMessage[] {
+  if (value === undefined || value === null) {
+    return [];
+  }
 
-export async function conversationExists(conversationId: string): Promise<boolean> {
-  const result = await database().query<{ exists: boolean }>(
-    `SELECT EXISTS(SELECT 1 FROM conversations WHERE id = $1::uuid) AS exists`,
-    [conversationId],
-  );
-  return result.rows[0].exists;
-}
+  if (!Array.isArray(value)) {
+    throw new Error("messages must be an array.");
+  }
 
-export async function listRecentMessages(
-  conversationId: string,
-  limit = 40,
-): Promise<ChatMessage[]> {
-  const result = await database().query<ChatMessage>(
-    `
-      SELECT role, content
-      FROM (
-        SELECT id, role, content, created_at
-        FROM messages
-        WHERE conversation_id = $1::uuid
-        ORDER BY created_at DESC, id DESC
-        LIMIT $2
-      ) AS recent
-      ORDER BY created_at ASC, id ASC
-    `,
-    [conversationId, limit],
-  );
-  return result.rows;
-}
+  const history: ChatMessage[] = [];
 
-export async function appendMessage(
-  conversationId: string,
-  role: ChatRole,
-  content: string,
-): Promise<void> {
-  await database().query(
-    `
-      WITH inserted AS (
-        INSERT INTO messages (conversation_id, role, content)
-        VALUES ($1::uuid, $2, $3)
-        RETURNING conversation_id
-      )
-      UPDATE conversations
-      SET updated_at = NOW()
-      WHERE id = (SELECT conversation_id FROM inserted)
-    `,
-    [conversationId, role, content],
-  );
+  for (const entry of value) {
+    if (entry === null || typeof entry !== "object") {
+      throw new Error("each messages entry must be an object.");
+    }
+
+    const role = (entry as { role?: unknown }).role;
+    const content = (entry as { content?: unknown }).content;
+
+    if (!isChatRole(role)) {
+      throw new Error('each messages entry role must be "user" or "assistant".');
+    }
+
+    if (typeof content !== "string") {
+      throw new Error("each messages entry content must be a string.");
+    }
+
+    const trimmed = content.trim();
+    if (!trimmed) {
+      continue;
+    }
+
+    if (trimmed.length > MAX_MESSAGE_LENGTH) {
+      throw new Error(
+        `each messages entry content must be at most ${MAX_MESSAGE_LENGTH} characters.`,
+      );
+    }
+
+    history.push({ role, content: trimmed });
+  }
+
+  if (history.length <= limit) {
+    return history;
+  }
+
+  return history.slice(history.length - limit);
 }
