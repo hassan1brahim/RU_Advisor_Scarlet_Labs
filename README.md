@@ -11,8 +11,11 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Next.js. The chat bar posts to `/api/chat` and keeps conversation
-history in browser memory only for the current page session.
+Open the local URL printed by Next.js. The home prompt (`/`) starts a chat and navigates to
+`/chat`. Conversation history is kept in a tab-only in-memory stash (not Postgres, and not
+`localStorage` / `sessionStorage`). Browser Back to home keeps that stash so Forward can restore
+`/chat`; typing a new message on home clears the stash and starts a fresh session. Refresh or
+closing the tab discards the conversation.
 
 ## Hassan's Sprint 1 API scope
 
@@ -52,9 +55,9 @@ See `docs/atlasru-integration.md` for Degree Navigator routes.
 
 ## API scope boundary
 
-The frontend calls `/api/chat` with session-only in-memory history. Image uploads, voice input, and
-frontend tool selectors remain outside T1-4, T1-8, and T1-10. The committed design document remains
-as team-level reference material.
+The frontend uses `/` for the prompt and `/chat` for the active thread, with tab-only in-memory
+history. Image uploads, voice input, and frontend tool selectors remain outside T1-4, T1-8, and
+T1-10. The committed design document remains as team-level reference material.
 
 For live sections, meeting times, and open/closed status, T1-10 must use Rutgers' Schedule of
 Classes source rather than treating AtlasRU's term-agnostic catalog history as live schedule data.
