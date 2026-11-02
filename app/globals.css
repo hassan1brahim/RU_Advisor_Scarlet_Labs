@@ -1,0 +1,212 @@
+:root {
+  --background: #0b0c0f;
+  --panel: #15171b;
+  --text: #f5f2ed;
+  --muted: #9b9ca2;
+  --scarlet: #cc0033;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--background); }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  color: var(--text);
+  background: var(--background);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button, input { font: inherit; }
+button { cursor: pointer; }
+
+.site-shell {
+  width: calc(100% - 28px);
+  min-height: calc(100vh - 28px);
+  margin: 14px;
+  overflow: hidden;
+  background: var(--background);
+  border-radius: 54px;
+  display: grid;
+  place-items: center;
+}
+
+.hero {
+  width: min(1010px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 48px 0;
+  text-align: center;
+}
+
+h1 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(64px, 9vw, 116px);
+  font-weight: 400;
+  letter-spacing: -6px;
+  line-height: .92;
+}
+
+h1 span {
+  color: var(--scarlet);
+  text-shadow: 0 12px 48px rgba(204, 0, 51, .24);
+}
+
+.tagline {
+  margin: 28px 0 48px;
+  color: rgba(232, 234, 238, .72);
+  font-size: clamp(17px, 2vw, 23px);
+}
+
+.visual {
+  position: relative;
+  min-height: 92px;
+}
+
+.prompt {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 22px 12px 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(204, 0, 51, .36);
+  background: #15171c;
+  box-shadow: 0 16px 48px rgba(116, 0, 29, .28), inset 0 1px rgba(255, 255, 255, .03);
+}
+
+.prompt input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #f4f4f5;
+  background: transparent;
+  font-size: 17px;
+}
+
+.prompt input::placeholder { color: rgba(232, 234, 238, .56); }
+
+.send-button {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 0;
+  color: white;
+  background: transparent;
+}
+
+.send-button {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #2a2e38;
+  color: rgba(232, 234, 238, .56);
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+
+.send-button:not(:disabled):hover {
+  background: #a30029;
+  color: white;
+  box-shadow: 0 8px 24px rgba(204, 0, 51, .35);
+}
+
+.send-button:not(:disabled) {
+  background: var(--scarlet);
+  color: white;
+}
+
+.send-button:disabled { cursor: default; }
+
+.send-button svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.answer-card {
+  position: relative;
+  z-index: 2;
+  width: min(620px, calc(100% - 52px));
+  margin: 24px auto 0;
+  padding: 27px 30px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 24px;
+  color: white;
+  background: rgba(11, 12, 15, .92);
+  backdrop-filter: blur(18px);
+  text-align: left;
+}
+
+.answer-card > span {
+  color: var(--scarlet);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+}
+
+.answer-card h2 {
+  margin: 9px 35px 10px 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.answer-card p {
+  margin: 0;
+  color: #c5c5c8;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.answer-card div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.answer-card b {
+  padding: 7px 10px;
+  border: 1px solid #3d3e43;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.close-answer {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  border: 0;
+  color: #aaa;
+  background: none;
+  font-size: 22px;
+}
+
+@media (max-width: 700px) {
+  .site-shell {
+    width: calc(100% - 16px);
+    min-height: calc(100vh - 16px);
+    margin: 8px;
+    border-radius: 30px;
+  }
+
+  .hero { width: calc(100% - 28px); }
+  h1 { font-size: 58px; letter-spacing: -3px; }
+  .tagline { margin: 19px 20px 34px; font-size: 16px; line-height: 1.45; }
+  .visual { min-height: 76px; }
+  .prompt { height: 76px; padding: 9px 11px 9px 20px; gap: 5px; }
+  .prompt input { font-size: 13px; }
+  .send-button { width: 48px; height: 48px; font-size: 23px; }
+  .answer-card { width: calc(100% - 30px); padding: 22px; }
+}
