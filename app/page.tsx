@@ -1,13 +1,12 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
 
-type ChatRole = "user" | "assistant";
-
-interface ChatMessage {
-  role: ChatRole;
-  content: string;
-}
+import {
+  clearSession,
+  setPendingUserMessage,
+} from "@/lib/chat/session";
 
 function ArrowUp() {
   return (
@@ -18,63 +17,18 @@ function ArrowUp() {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [question, setQuestion] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
     const clean = input.trim();
-    if (!clean || pending) return;
+    if (!clean) return;
 
+    clearSession();
+    setPendingUserMessage(clean);
     setInput("");
-    setQuestion(clean);
-    setAnswer(null);
-    setError(null);
-    setPending(true);
-
-    try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: clean,
-          messages,
-        }),
-      });
-
-      const data = (await response.json()) as {
-        answer?: string;
-        error?: string;
-      };
-
-      if (!response.ok || typeof data.answer !== "string") {
-        throw new Error(data.error || "Chat is temporarily unavailable.");
-      }
-
-      setAnswer(data.answer);
-      setMessages((prior) => [
-        ...prior,
-        { role: "user", content: clean },
-        { role: "assistant", content: data.answer as string },
-      ]);
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Chat is temporarily unavailable.";
-      setError(message);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  function clearConversation() {
-    setMessages([]);
-    setQuestion(null);
-    setAnswer(null);
-    setError(null);
+    router.push("/chat");
   }
 
   return (
@@ -90,34 +44,16 @@ export default function Home() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder="Try ‘What should I take next semester?’"
-              disabled={pending}
             />
             <button
               type="submit"
               className="send-button"
               aria-label="Ask RU Advisor"
-              disabled={!input.trim() || pending}
+              disabled={!input.trim()}
             >
               <ArrowUp />
             </button>
           </form>
-
-          {(question || error) && (
-            <article className="answer-card">
-              <button
-                className="close-answer"
-                onClick={clearConversation}
-                aria-label="Close answer"
-              >
-                ×
-              </button>
-              <span>RU Advisor</span>
-              {question && <h2>{question}</h2>}
-              {pending && <p>Thinking…</p>}
-              {!pending && answer && <p>{answer}</p>}
-              {!pending && error && <p>{error}</p>}
-            </article>
-          )}
         </div>
       </section>
     </main>

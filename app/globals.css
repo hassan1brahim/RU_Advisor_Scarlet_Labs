@@ -193,6 +193,68 @@ h1 span {
   font-size: 22px;
 }
 
+.chat-hero {
+  text-align: left;
+}
+
+.chat-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 28px;
+}
+
+.chat-home-link {
+  color: var(--text);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  letter-spacing: -1px;
+  text-decoration: none;
+}
+
+.chat-home-link:hover {
+  color: var(--scarlet);
+}
+
+.chat-discard {
+  position: static;
+}
+
+.chat-visual {
+  display: grid;
+  gap: 20px;
+}
+
+.chat-thread {
+  width: min(720px, 100%);
+  margin: 0;
+}
+
+.chat-messages {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.chat-user-line {
+  color: #f4f4f5 !important;
+  font-size: 15px !important;
+}
+
+.chat-assistant-line {
+  color: #c5c5c8 !important;
+}
+
+.chat-error-line {
+  color: #ff8a9a !important;
+}
+
+.chat-visual .prompt {
+  width: min(720px, 100%);
+  margin: 0;
+}
+
 @media (max-width: 700px) {
   .site-shell {
     width: calc(100% - 16px);
