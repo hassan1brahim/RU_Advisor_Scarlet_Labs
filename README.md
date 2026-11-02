@@ -20,18 +20,27 @@ This checkout is intentionally limited to Hassan Ibrahim's three assigned Jira w
 
 | Jira | Work item | Status in this checkout |
 |---|---|---|
-| T1-4 | Build a `POST` API for the chat bar | Pending |
+| T1-4 | Build a `POST` API for the chat bar | Implemented on branch `T1-4-branch-name` (`POST /api/chat`) |
 | T1-8 | Call AtlasRU for Degree Navigator data | Degree search, degree lookup, and course-to-degree lookup implemented |
 | T1-10 | Keyword tool over Degree Navigator and Schedule of Classes data | Degree Navigator foundation implemented; live Schedule of Classes integration pending |
 
 ## Current API surface
 
+- `POST /api/chat` — body `{ "message": "...", "conversationId"?: "<uuid>" }`, response `{ "conversationId", "answer" }`
 - `GET /api/atlas/degrees?q=computer%20science`
 - `GET /api/atlas/degrees/{id}`
 - `GET /api/atlas/degrees/for-course?code=198:111`
 
-The AtlasRU API key stays server-side. Copy `.env.example` to `.env.local` and supply the
-Scarlet Labs key before calling these routes. See `docs/atlasru-integration.md`.
+Apply `db/migrations/002_conversations.sql` before using chat. Set `GEMINI_API_KEY` and
+`DATABASE_URL` in `.env.local`. The Gemini and AtlasRU keys stay server-side.
+
+```bash
+curl -X POST http://localhost:3000/api/chat \
+  -H "Content-Type: application/json" \
+  -d "{\"message\":\"What is RUAdvisor?\"}"
+```
+
+See `docs/atlasru-integration.md` for Degree Navigator routes.
 
 ## API scope boundary
 
