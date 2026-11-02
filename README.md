@@ -1,4 +1,20 @@
-# RU Advisor — Hassan's Sprint 1 scope
+# RU Advisor — Scarlet Labs
+
+RU Advisor is a source-grounded academic advising prototype for Rutgers students. The frontend
+demonstrates the intended student experience: session-only academic context, inspectable sources,
+sample planning questions, and clearly labeled assumptions.
+
+## Run the frontend locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open the local URL printed by Next.js. The current advisor response is an interactive frontend
+demo backed by labeled sample data; it does not call a model or save student information.
+
+## Hassan's Sprint 1 API scope
 
 This checkout is intentionally limited to Hassan Ibrahim's three assigned Jira work items.
 
@@ -17,11 +33,11 @@ This checkout is intentionally limited to Hassan Ibrahim's three assigned Jira w
 The AtlasRU API key stays server-side. Copy `.env.example` to `.env.local` and supply the
 Scarlet Labs key before calling these routes. See `docs/atlasru-integration.md`.
 
-## Scope boundary
+## API scope boundary
 
-This repository does not contain the chat UI, design experiments, image uploads, voice input,
-or frontend tool selectors. Those are not part of T1-4, T1-8, or T1-10. The committed design
-document remains as team-level reference material.
+The frontend does not yet call a coordinator endpoint. Image uploads, voice input, and frontend
+tool selectors remain outside T1-4, T1-8, and T1-10. The committed design document remains as
+team-level reference material.
 
 For live sections, meeting times, and open/closed status, T1-10 must use Rutgers' Schedule of
 Classes source rather than treating AtlasRU's term-agnostic catalog history as live schedule data.
