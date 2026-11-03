@@ -11,8 +11,11 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Next.js. The current advisor response is an interactive frontend
-demo backed by labeled sample data; it does not call a model or save student information.
+Open the local URL printed by Next.js. The home prompt (`/`) starts a chat and navigates to
+`/chat`. Conversation history is kept in a tab-only in-memory stash (not Postgres, and not
+`localStorage` / `sessionStorage`). Browser Back to home keeps that stash so Forward can restore
+`/chat`; typing a new message on home clears the stash and starts a fresh session. Refresh or
+closing the tab discards the conversation.
 
 ## Hassan's Sprint 1 API scope
 
@@ -26,13 +29,13 @@ This checkout is intentionally limited to Hassan Ibrahim's three assigned Jira w
 
 ## Current API surface
 
-- `POST /api/chat` — body `{ "message": "...", "conversationId"?: "<uuid>" }`, response `{ "conversationId", "answer" }`
+- `POST /api/chat` — body `{ "message": "...", "messages"?: [{ "role": "user"|"assistant", "content": "..." }] }`, response `{ "answer" }`. Prior turns are supplied by the client; the server does not persist chat history.
 - `GET /api/atlas/degrees?q=computer%20science`
 - `GET /api/atlas/degrees/{id}`
 - `GET /api/atlas/degrees/for-course?code=198:111`
 
-Apply `db/migrations/002_conversations.sql` before using chat. Set `GEMINI_API_KEY` and
-`DATABASE_URL` in `.env.local`. The Gemini and AtlasRU keys stay server-side.
+Set `GEMINI_API_KEY` in `.env.local` for chat. Set `DATABASE_URL` when using Schedule of Classes
+import/query routes. The Gemini and AtlasRU keys stay server-side.
 
 ```bash
 curl -X POST http://localhost:3000/api/chat \
@@ -40,13 +43,21 @@ curl -X POST http://localhost:3000/api/chat \
   -d "{\"message\":\"What is RUAdvisor?\"}"
 ```
 
+Follow-up turns send prior messages from the client (not from the database):
+
+```bash
+curl -X POST http://localhost:3000/api/chat \
+  -H "Content-Type: application/json" \
+  -d "{\"message\":\"Tell me more\",\"messages\":[{\"role\":\"user\",\"content\":\"What is RUAdvisor?\"},{\"role\":\"assistant\",\"content\":\"...\"}]}"
+```
+
 See `docs/atlasru-integration.md` for Degree Navigator routes.
 
 ## API scope boundary
 
-The frontend does not yet call a coordinator endpoint. Image uploads, voice input, and frontend
-tool selectors remain outside T1-4, T1-8, and T1-10. The committed design document remains as
-team-level reference material.
+The frontend uses `/` for the prompt and `/chat` for the active thread, with tab-only in-memory
+history. Image uploads, voice input, and frontend tool selectors remain outside T1-4, T1-8, and
+T1-10. The committed design document remains as team-level reference material.
 
 For live sections, meeting times, and open/closed status, T1-10 must use Rutgers' Schedule of
 Classes source rather than treating AtlasRU's term-agnostic catalog history as live schedule data.
