@@ -1,6 +1,12 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+
+import {
+  clearSession,
+  setPendingUserMessage,
+} from "@/lib/chat/session";
 
 function ArrowUp() {
   return (
@@ -11,15 +17,18 @@ function ArrowUp() {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [input, setInput] = useState("");
-  const [question, setQuestion] = useState<string | null>(null);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     const clean = input.trim();
     if (!clean) return;
-    setQuestion(clean);
+
+    clearSession();
+    setPendingUserMessage(clean);
     setInput("");
+    router.push("/chat");
   }
 
   return (
@@ -36,20 +45,16 @@ export default function Home() {
               onChange={(event) => setInput(event.target.value)}
               placeholder="Try ‘What should I take next semester?’"
             />
-            <button type="submit" className="send-button" aria-label="Ask RU Advisor" disabled={!input.trim()}><ArrowUp /></button>
+            <button
+              type="submit"
+              className="send-button"
+              aria-label="Ask RU Advisor"
+              disabled={!input.trim()}
+            >
+              <ArrowUp />
+            </button>
           </form>
-
-          {question && (
-            <article className="answer-card">
-              <button className="close-answer" onClick={() => setQuestion(null)} aria-label="Close answer">×</button>
-              <span>RU Advisor</span>
-              <h2>{question}</h2>
-              <p>This demo is ready for the coordinator API. The final answer will use Rutgers degree requirements and Schedule of Classes data, then show the exact sources it relied on.</p>
-              <div><b>Degree requirements</b><b>Schedule of Classes</b></div>
-            </article>
-          )}
         </div>
-
       </section>
     </main>
   );

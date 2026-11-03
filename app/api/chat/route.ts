@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 
 import {
-  appendMessage,
-  conversationExists,
-  createConversation,
-  isConversationId,
-  listRecentMessages,
+  MAX_MESSAGE_LENGTH,
+  normalizeHistory,
 } from "@/lib/chat/repository";
 import {
   GeminiConfigError,
@@ -15,7 +12,7 @@ import {
 
 interface ChatRequestBody {
   message?: unknown;
-  conversationId?: unknown;
+  messages?: unknown;
 }
 
 function jsonError(message: string, status: number) {
@@ -40,35 +37,24 @@ export async function POST(request: Request) {
     return jsonError("message must not be empty.", 400);
   }
 
-  if (message.length > 8000) {
-    return jsonError("message must be at most 8000 characters.", 400);
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    return jsonError(
+      `message must be at most ${MAX_MESSAGE_LENGTH} characters.`,
+      400,
+    );
   }
 
-  let conversationId: string | undefined;
-  if (body.conversationId !== undefined && body.conversationId !== null) {
-    if (typeof body.conversationId !== "string" || !isConversationId(body.conversationId)) {
-      return jsonError("conversationId must be a valid UUID.", 400);
-    }
-    conversationId = body.conversationId;
+  let history;
+  try {
+    history = normalizeHistory(body.messages);
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : "Invalid messages.";
+    return jsonError(detail, 400);
   }
 
   try {
-    if (conversationId) {
-      const exists = await conversationExists(conversationId);
-      if (!exists) {
-        return jsonError("conversationId was not found.", 404);
-      }
-    } else {
-      conversationId = await createConversation();
-    }
-
-    const history = await listRecentMessages(conversationId);
-    await appendMessage(conversationId, "user", message);
-
     const answer = await generateChatReply(history, message);
-    await appendMessage(conversationId, "assistant", answer);
-
-    return NextResponse.json({ conversationId, answer });
+    return NextResponse.json({ answer });
   } catch (error: unknown) {
     if (error instanceof GeminiConfigError) {
       return jsonError(error.message, 503);
@@ -77,11 +63,6 @@ export async function POST(request: Request) {
     if (error instanceof GeminiResponseError) {
       console.error("Gemini returned no usable text", error);
       return jsonError("The language model returned an empty response.", 502);
-    }
-
-    const messageText = error instanceof Error ? error.message : "";
-    if (messageText.includes("DATABASE_URL is not configured")) {
-      return jsonError("DATABASE_URL is not configured.", 503);
     }
 
     console.error("Chat request failed", error);
