@@ -5,10 +5,10 @@ import {
   normalizeHistory,
 } from "@/lib/chat/repository";
 import {
-  GeminiConfigError,
-  GeminiResponseError,
+  LlmConfigError,
+  LlmResponseError,
   generateChatReply,
-} from "@/lib/llm/gemini";
+} from "@/lib/llm";
 
 interface ChatRequestBody {
   message?: unknown;
@@ -56,13 +56,13 @@ export async function POST(request: Request) {
     const answer = await generateChatReply(history, message);
     return NextResponse.json({ answer });
   } catch (error: unknown) {
-    if (error instanceof GeminiConfigError) {
+    if (error instanceof LlmConfigError) {
       return jsonError(error.message, 503);
     }
 
-    if (error instanceof GeminiResponseError) {
-      console.error("Gemini returned no usable text", error);
-      return jsonError("The language model returned an empty response.", 502);
+    if (error instanceof LlmResponseError) {
+      console.error("LLM returned no usable text", error);
+      return jsonError(error.message, 502);
     }
 
     console.error("Chat request failed", error);
