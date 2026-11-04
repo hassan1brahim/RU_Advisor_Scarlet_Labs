@@ -46,12 +46,16 @@ export function nonNegativeInteger(value: string | null, fallback: number): numb
   return parsed;
 }
 
-export function atlasErrorResponse(error: unknown): NextResponse {
-  if (error instanceof AtlasRuConfigurationError) {
-    const responseBody = { error: error.message };
-    const responseOptions = { status: 503 };
+interface AtlasPublicError {
+  status: number;
+  message: string;
+  retryAfter: string | null;
+}
 
-    return NextResponse.json(responseBody, responseOptions);
+// Safe to show a client or the model: credential and upstream details stay out.
+export function atlasPublicError(error: unknown): AtlasPublicError {
+  if (error instanceof AtlasRuConfigurationError) {
+    return { status: 503, message: error.message, retryAfter: null };
   }
 
   if (error instanceof AtlasRuApiError) {
@@ -66,24 +70,21 @@ export function atlasErrorResponse(error: unknown): NextResponse {
       publicMessage = error.message;
     }
 
-    const responseHeaders: Record<string, string> = {};
-    if (error.retryAfter !== null) {
-      responseHeaders["Retry-After"] = error.retryAfter;
-    }
-
-    const responseBody = { error: publicMessage };
-    const responseOptions = {
-      status: publicStatus,
-      headers: responseHeaders,
-    };
-
-    return NextResponse.json(responseBody, responseOptions);
+    return { status: publicStatus, message: publicMessage, retryAfter: error.retryAfter };
   }
 
   console.error("Unexpected AtlasRU integration failure", error);
 
-  const responseBody = { error: "AtlasRU is temporarily unavailable." };
-  const responseOptions = { status: 502 };
+  return { status: 502, message: "AtlasRU is temporarily unavailable.", retryAfter: null };
+}
 
-  return NextResponse.json(responseBody, responseOptions);
+export function atlasErrorResponse(error: unknown): NextResponse {
+  const { status, message, retryAfter } = atlasPublicError(error);
+
+  const responseHeaders: Record<string, string> = {};
+  if (retryAfter !== null) {
+    responseHeaders["Retry-After"] = retryAfter;
+  }
+
+  return NextResponse.json({ error: message }, { status, headers: responseHeaders });
 }

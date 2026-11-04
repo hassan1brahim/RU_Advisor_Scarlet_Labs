@@ -1,4 +1,4 @@
-import { searchStoredCourses } from "@/lib/soc/repository";
+import { lookupCourses } from "@/lib/tools/lookups";
 import { parseTerm } from "@/lib/soc/term";
 
 export async function GET(request: Request) {
@@ -11,11 +11,10 @@ export async function GET(request: Request) {
 
   const query = parameters.get("q") ?? "";
 
-  try {
-    const result = await searchStoredCourses({ ...term, query });
-    return Response.json(result);
-  } catch (error: unknown) {
-    console.error("Stored course search failed", error);
-    return Response.json({ error: "Course search is temporarily unavailable." }, { status: 500 });
+  const result = await lookupCourses({ ...term, query });
+  if (result.status === "error") {
+    return Response.json({ error: result.message }, { status: 500 });
   }
+
+  return Response.json(result);
 }
