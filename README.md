@@ -34,8 +34,19 @@ This checkout is intentionally limited to Hassan Ibrahim's three assigned Jira w
 - `GET /api/atlas/degrees/{id}`
 - `GET /api/atlas/degrees/for-course?code=198:111`
 
-Set `GEMINI_API_KEY` in `.env.local` for chat. Set `DATABASE_URL` when using Schedule of Classes
-import/query routes. The Gemini and AtlasRU keys stay server-side.
+Chat defaults to a **local Ollama** model. Copy `.env.example` to `.env.local`, start Ollama,
+and ensure the model is pulled (default: `hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M`):
+
+```bash
+ollama pull hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M
+```
+
+Set `LLM_PROVIDER=ollama` (default), `OLLAMA_BASE_URL`, and `OLLAMA_MODEL`. No Gemini key is
+required for local chat. To use Gemini instead, set `LLM_PROVIDER=gemini` and `GEMINI_API_KEY`.
+Cloud hosts cannot reach a laptop Ollama instance—use Gemini (or a hosted Ollama) in production.
+
+Set `DATABASE_URL` when using Schedule of Classes import/query routes. AtlasRU and Gemini keys
+stay server-side.
 
 ```bash
 curl -X POST http://localhost:3000/api/chat \
