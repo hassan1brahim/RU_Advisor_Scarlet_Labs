@@ -3,35 +3,15 @@ import "server-only";
 import { GoogleGenAI, type Content } from "@google/genai";
 
 import type { ChatMessage } from "@/lib/chat/repository";
+import { LlmConfigError, LlmResponseError } from "@/lib/llm/errors";
+import { SYSTEM_INSTRUCTION } from "@/lib/llm/prompt";
 
 const DEFAULT_MODEL = "gemini-flash-latest";
-
-const SYSTEM_INSTRUCTION = [
-  "You are RUAdvisor, an academic advising assistant for Rutgers University students.",
-  "Answer clearly and helpfully about Rutgers academics when you can.",
-  "Do not invent specific course schedules, section availability, degree requirements, or official policy details.",
-  "If you lack verified Rutgers data for a factual question, say what you do not know and suggest checking official Rutgers sources.",
-  "Tool-backed lookups for Schedule of Classes and Degree Navigator are not available in this chat path yet.",
-].join(" ");
-
-export class GeminiConfigError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "GeminiConfigError";
-  }
-}
-
-export class GeminiResponseError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "GeminiResponseError";
-  }
-}
 
 function apiKey(): string {
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!key) {
-    throw new GeminiConfigError("GEMINI_API_KEY is not configured.");
+    throw new LlmConfigError("GEMINI_API_KEY is not configured.");
   }
   return key;
 }
@@ -54,7 +34,7 @@ function toGeminiContents(history: ChatMessage[], latestUserMessage: string): Co
   return contents;
 }
 
-export async function generateChatReply(
+export async function generateGeminiChatReply(
   history: ChatMessage[],
   latestUserMessage: string,
 ): Promise<string> {
@@ -73,7 +53,7 @@ export async function generateChatReply(
 
   const text = response.text?.trim();
   if (!text) {
-    throw new GeminiResponseError("Gemini returned an empty response.");
+    throw new LlmResponseError("Gemini returned an empty response.");
   }
 
   return text;
