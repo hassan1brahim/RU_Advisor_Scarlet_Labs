@@ -40,11 +40,31 @@ export async function replaceStoredCourses(
   return Number(result.rows[0].imported);
 }
 
-interface CourseSearch extends SocTerm {
+export interface CourseSearch extends SocTerm {
   query: string;
 }
 
-export async function searchStoredCourses(options: CourseSearch) {
+// "not_imported" means we hold nothing for this term, so it says nothing about what Rutgers offers.
+export interface StoredCourseSearch {
+  status: "ok" | "not_imported";
+  data: RawSocCourse[];
+  count: number;
+}
+
+async function termIsImported(term: SocTerm): Promise<boolean> {
+  const result = await database().query<{ imported: boolean }>(
+    `
+      SELECT EXISTS (
+        SELECT 1 FROM soc_courses WHERE year = $1 AND term = $2 AND campus = $3
+      ) AS imported
+    `,
+    [term.year, term.term, term.campus],
+  );
+
+  return result.rows[0].imported;
+}
+
+export async function searchStoredCourses(options: CourseSearch): Promise<StoredCourseSearch> {
   const query = `%${options.query}%`;
   const result = await database().query<{ payload: RawSocCourse }>(
     `
@@ -66,7 +86,12 @@ export async function searchStoredCourses(options: CourseSearch) {
     [options.year, options.term, options.campus, options.query, query],
   );
 
+  if (result.rows.length === 0 && !(await termIsImported(options))) {
+    return { status: "not_imported", data: [], count: 0 };
+  }
+
   return {
+    status: "ok",
     data: result.rows.map((row) => row.payload),
     count: result.rows.length,
   };
