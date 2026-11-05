@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import type { ChatMessage } from "@/lib/chat/repository";
+import { clipHistory, type ChatMessage } from "@/lib/chat/repository";
 import {
   clearSession,
   ensureFirstTurn,
@@ -28,7 +28,10 @@ async function requestReply(
   const response = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, messages: history }),
+    body: JSON.stringify({
+      message,
+      messages: clipHistory(history),
+    }),
   });
 
   const data = (await response.json()) as {
