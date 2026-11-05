@@ -25,13 +25,9 @@
     "@vitejs/plugin-react": "^6.2.1",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.3",
-<<<<<<< HEAD
     "tsx": "^4.23.15",
-    "typescript": "6.0.3"
-=======
     "typescript": "6.0.3",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.0"
->>>>>>> origin/main
   }
 }
