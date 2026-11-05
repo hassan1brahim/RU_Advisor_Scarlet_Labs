@@ -12,7 +12,18 @@ function isChatRole(value: unknown): value is ChatRole {
   return value === "user" || value === "assistant";
 }
 
-/** Validate and truncate client-supplied prior turns for Gemini context. */
+/** Keep only the most recent turns for LLM context. */
+export function clipHistory(
+  messages: ChatMessage[],
+  limit = MAX_HISTORY_MESSAGES,
+): ChatMessage[] {
+  if (messages.length <= limit) {
+    return messages;
+  }
+  return messages.slice(messages.length - limit);
+}
+
+/** Validate client-supplied prior turns for LLM context. */
 export function normalizeHistory(
   value: unknown,
   limit = MAX_HISTORY_MESSAGES,
@@ -57,9 +68,5 @@ export function normalizeHistory(
     history.push({ role, content: trimmed });
   }
 
-  if (history.length <= limit) {
-    return history;
-  }
-
-  return history.slice(history.length - limit);
+  return clipHistory(history, limit);
 }
