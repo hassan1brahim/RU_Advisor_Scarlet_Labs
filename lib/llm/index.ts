@@ -2,6 +2,7 @@ import "server-only";
 
 import type { ChatMessage } from "@/lib/chat/repository";
 import { LlmConfigError } from "@/lib/llm/errors";
+import { generateDeepSeekChatReply } from "@/lib/llm/deepseek";
 import { generateGeminiChatReply } from "@/lib/llm/gemini";
 import { generateOllamaChatReply } from "@/lib/llm/ollama";
 import { findStoredCourseCodes } from "@/lib/soc/repository";
@@ -12,18 +13,18 @@ import type { ChatReply } from "@/lib/tools/types";
 
 export { LlmConfigError, LlmResponseError } from "@/lib/llm/errors";
 
-type LlmProvider = "ollama" | "gemini";
+type LlmProvider = "ollama" | "gemini" | "deepseek";
 
 function provider(): LlmProvider {
   const raw = process.env.LLM_PROVIDER?.trim().toLowerCase();
   if (!raw || raw === "ollama") {
     return "ollama";
   }
-  if (raw === "gemini") {
-    return "gemini";
+  if (raw === "gemini" || raw === "deepseek") {
+    return raw;
   }
   throw new LlmConfigError(
-    `Unsupported LLM_PROVIDER "${raw}". Use "ollama" or "gemini".`,
+    `Unsupported LLM_PROVIDER "${raw}". Use "ollama", "gemini" or "deepseek".`,
   );
 }
 
@@ -32,10 +33,12 @@ export async function generateChatReply(
   latestUserMessage: string,
 ): Promise<ChatReply> {
   const run = new ToolRun();
-  const text =
-    provider() === "gemini"
-      ? await generateGeminiChatReply(history, latestUserMessage, run)
-      : await generateOllamaChatReply(history, latestUserMessage, run);
+  const generate = {
+    ollama: generateOllamaChatReply,
+    gemini: generateGeminiChatReply,
+    deepseek: generateDeepSeekChatReply,
+  }[provider()];
+  const text = await generate(history, latestUserMessage, run);
 
   // Check codes in the model's own words, before code-added sources are appended.
   const term = run.lastTerm ?? defaultTerm();
