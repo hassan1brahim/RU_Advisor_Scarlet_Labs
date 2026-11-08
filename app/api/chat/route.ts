@@ -24,8 +24,8 @@ export async function POST(request: Request) {
   const slot = takeChatSlot(visitorKey(request));
   if (!slot.ok) {
     const message =
-      slot.reason === "daily"
-        ? "RU Advisor has hit its daily question limit. Please try again tomorrow."
+      slot.reason === "global"
+        ? "RU Advisor is at its question limit for now. Please try again in a few hours."
         : "Too many questions in a short time. Please wait a few minutes.";
     return NextResponse.json(
       { error: message },

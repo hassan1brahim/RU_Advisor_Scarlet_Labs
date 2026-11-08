@@ -4,10 +4,13 @@ import { importAllowed } from "./importSecret";
 import { __resetChatLimits, takeChatSlot } from "./rateLimit";
 
 describe("takeChatSlot", () => {
+  const HOUR = 60 * 60 * 1000;
+
   beforeEach(() => {
     __resetChatLimits();
     vi.stubEnv("CHAT_LIMIT_PER_IP", "2");
-    vi.stubEnv("CHAT_DAILY_LIMIT", "3");
+    vi.stubEnv("CHAT_GLOBAL_LIMIT", "3");
+    vi.stubEnv("CHAT_GLOBAL_WINDOW_HOURS", "5");
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -19,12 +22,31 @@ describe("takeChatSlot", () => {
     expect(takeChatSlot("a", t + 10 * 60 * 1000).ok).toBe(true);
   });
 
-  it("caps everyone together per day", () => {
+  it("caps everyone together within the window", () => {
     const t = 1_000_000;
     expect(takeChatSlot("a", t).ok).toBe(true);
     expect(takeChatSlot("b", t).ok).toBe(true);
     expect(takeChatSlot("c", t).ok).toBe(true);
-    expect(takeChatSlot("d", t)).toMatchObject({ ok: false, reason: "daily" });
+    expect(takeChatSlot("d", t)).toMatchObject({ ok: false, reason: "global", retryAfterSeconds: 5 * 3600 });
+  });
+
+  it("never allows more than the limit in any 5-hour span, even across a boundary", () => {
+    const t = 1_000_000;
+    // 3 requests just before the 5-hour mark of the first one...
+    expect(takeChatSlot("a", t).ok).toBe(true);
+    expect(takeChatSlot("b", t + 5 * HOUR - 2).ok).toBe(true);
+    expect(takeChatSlot("c", t + 5 * HOUR - 1).ok).toBe(true);
+    // ...only the first one has aged out at exactly 5 h, so one slot frees, not three.
+    expect(takeChatSlot("d", t + 5 * HOUR).ok).toBe(true);
+    expect(takeChatSlot("e", t + 5 * HOUR)).toMatchObject({ ok: false, reason: "global" });
+  });
+
+  it("does not count refused requests", () => {
+    const t = 1_000_000;
+    takeChatSlot("a", t);
+    takeChatSlot("a", t);
+    for (let i = 0; i < 10; i++) takeChatSlot("a", t); // refused by the visitor limit
+    expect(takeChatSlot("b", t).ok).toBe(true);
   });
 });
 
