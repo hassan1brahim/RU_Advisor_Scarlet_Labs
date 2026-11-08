@@ -64,6 +64,39 @@ async function termIsImported(term: SocTerm): Promise<boolean> {
   return result.rows[0].imported;
 }
 
+/** Which of these codes exist in the stored term. Full codes are "01:198:112", short are "198:112". */
+export async function findStoredCourseCodes(
+  term: SocTerm,
+  fullCodes: string[],
+  shortCodes: string[],
+): Promise<{ imported: boolean; found: Set<string> }> {
+  if (!(await termIsImported(term))) {
+    return { imported: false, found: new Set() };
+  }
+
+  const result = await database().query<{ course_code: string }>(
+    `
+      SELECT course_code
+      FROM soc_courses
+      WHERE year = $1
+        AND term = $2
+        AND campus = $3
+        AND (
+          course_code = ANY($4::text[])
+          OR split_part(course_code, ':', 2) || ':' || split_part(course_code, ':', 3) = ANY($5::text[])
+        )
+    `,
+    [term.year, term.term, term.campus, fullCodes, shortCodes],
+  );
+
+  const found = new Set<string>();
+  for (const row of result.rows) {
+    found.add(row.course_code);
+    found.add(row.course_code.split(":").slice(1).join(":"));
+  }
+  return { imported: true, found };
+}
+
 export async function searchStoredCourses(options: CourseSearch): Promise<StoredCourseSearch> {
   const query = `%${options.query}%`;
   const result = await database().query<{ payload: RawSocCourse }>(

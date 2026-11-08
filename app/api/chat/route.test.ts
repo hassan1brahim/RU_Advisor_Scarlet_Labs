@@ -44,18 +44,18 @@ describe("POST /api/chat", () => {
   });
 
   it("Scenario A: returns an answer for the first message", async () => {
-    generateChatReply.mockResolvedValue("Hello from RUAdvisor.");
+    generateChatReply.mockResolvedValue({ answer: "Hello from RUAdvisor.", steps: [] });
 
     const response = await POST(jsonRequest({ message: "What is RUAdvisor?" }));
     const payload = await response.json();
 
     expect(response.status).toBe(200);
-    expect(payload).toEqual({ answer: "Hello from RUAdvisor." });
+    expect(payload).toEqual({ answer: "Hello from RUAdvisor.", steps: [] });
     expect(generateChatReply).toHaveBeenCalledWith([], "What is RUAdvisor?");
   });
 
   it("Scenario B: forwards prior messages for a follow-up", async () => {
-    generateChatReply.mockResolvedValue("You asked about advising.");
+    generateChatReply.mockResolvedValue({ answer: "You asked about advising.", steps: [] });
     const history = [
       { role: "user", content: "What is RUAdvisor?" },
       { role: "assistant", content: "An advising assistant." },
@@ -76,8 +76,8 @@ describe("POST /api/chat", () => {
 
   it("Scenario C: keeps independent histories across requests", async () => {
     generateChatReply
-      .mockResolvedValueOnce("Answer A")
-      .mockResolvedValueOnce("Answer B");
+      .mockResolvedValueOnce({ answer: "Answer A", steps: [] })
+      .mockResolvedValueOnce({ answer: "Answer B", steps: [] });
 
     const first = await POST(
       jsonRequest({
@@ -127,7 +127,7 @@ describe("POST /api/chat", () => {
   });
 
   it("Scenario D: clips oversized history to the most recent 40 turns", async () => {
-    generateChatReply.mockResolvedValue("Still works.");
+    generateChatReply.mockResolvedValue({ answer: "Still works.", steps: [] });
     const messages = Array.from({ length: 41 }, (_, i) => ({
       role: i % 2 === 0 ? "user" : "assistant",
       content: `m-${i}`,
@@ -137,7 +137,7 @@ describe("POST /api/chat", () => {
     const payload = await response.json();
 
     expect(response.status).toBe(200);
-    expect(payload).toEqual({ answer: "Still works." });
+    expect(payload).toEqual({ answer: "Still works.", steps: [] });
     expect(generateChatReply.mock.calls[0][0]).toHaveLength(40);
     expect(generateChatReply.mock.calls[0][0][0]).toEqual({
       role: "assistant",
