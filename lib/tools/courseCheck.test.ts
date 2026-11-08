@@ -60,6 +60,13 @@ describe("checkCourseCodes", () => {
     expect(result.note).not.toContain("01:198:111");
   });
 
+  it("trusts a full code whose short form a tool returned", async () => {
+    const spy = lookup([]);
+    const result = await checkCourseCodes("01:198:111", term, name, spy, new Set(["198:111"]));
+    expect(spy).not.toHaveBeenCalled();
+    expect(result.step?.status).toBe("ok");
+  });
+
   it("skips the lookup when every code came from a tool", async () => {
     const spy = lookup([]);
     const result = await checkCourseCodes("01:198:111", term, name, spy, new Set(["01:198:111"]));

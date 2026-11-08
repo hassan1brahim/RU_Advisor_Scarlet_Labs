@@ -29,6 +29,7 @@ vi.mock("@/lib/llm", () => ({
 }));
 
 import { POST } from "@/app/api/chat/route";
+import { __resetChatLimits } from "@/lib/guard/rateLimit";
 
 function jsonRequest(body: unknown) {
   return new Request("http://localhost:3000/api/chat", {
@@ -40,6 +41,7 @@ function jsonRequest(body: unknown) {
 
 describe("POST /api/chat", () => {
   beforeEach(() => {
+    __resetChatLimits();
     generateChatReply.mockReset();
   });
 
