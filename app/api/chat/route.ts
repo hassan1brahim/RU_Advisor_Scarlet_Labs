@@ -53,8 +53,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const answer = await generateChatReply(history, message);
-    return NextResponse.json({ answer });
+    const reply = await generateChatReply(history, message);
+    return NextResponse.json(reply);
   } catch (error: unknown) {
     if (error instanceof LlmConfigError) {
       return jsonError(error.message, 503);

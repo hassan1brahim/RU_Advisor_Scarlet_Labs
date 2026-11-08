@@ -4,14 +4,17 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { clipHistory, type ChatMessage } from "@/lib/chat/repository";
+import { AssistantAnswer } from "@/app/chat/AssistantAnswer";
+import { clipHistory } from "@/lib/chat/repository";
 import {
+  type DisplayMessage,
   clearSession,
   ensureFirstTurn,
   getMessages,
   getPendingUserMessage,
   setMessages,
 } from "@/lib/chat/session";
+import type { ChatReply } from "@/lib/tools/types";
 
 function ArrowUp() {
   return (
@@ -23,19 +26,19 @@ function ArrowUp() {
 
 async function requestReply(
   message: string,
-  history: ChatMessage[],
-): Promise<string> {
+  history: DisplayMessage[],
+): Promise<ChatReply> {
   const response = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       message,
-      messages: clipHistory(history),
+      // Steps stay in the browser; the model only needs the text.
+      messages: clipHistory(history).map(({ role, content }) => ({ role, content })),
     }),
   });
 
-  const data = (await response.json()) as {
-    answer?: string;
+  const data = (await response.json()) as Partial<ChatReply> & {
     error?: string;
   };
 
@@ -43,12 +46,12 @@ async function requestReply(
     throw new Error(data.error || "Chat is temporarily unavailable.");
   }
 
-  return data.answer;
+  return { answer: data.answer, steps: Array.isArray(data.steps) ? data.steps : [] };
 }
 
 export default function ChatPage() {
   const router = useRouter();
-  const [messages, setLocalMessages] = useState<ChatMessage[]>([]);
+  const [messages, setLocalMessages] = useState<DisplayMessage[]>([]);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -121,11 +124,11 @@ export default function ChatPage() {
     const history = messages;
 
     try {
-      const answer = await requestReply(clean, history);
-      const next: ChatMessage[] = [
+      const reply = await requestReply(clean, history);
+      const next: DisplayMessage[] = [
         ...history,
         { role: "user", content: clean },
-        { role: "assistant", content: answer },
+        { role: "assistant", content: reply.answer, steps: reply.steps },
       ];
       setMessages(next);
       setLocalMessages(next);
@@ -174,19 +177,21 @@ export default function ChatPage() {
             {latestUser && <h2>{latestUser.content}</h2>}
 
             <div className="chat-messages">
-              {messages.map((entry, index) => (
-                <p
-                  key={`${entry.role}-${index}`}
-                  className={
-                    entry.role === "user"
-                      ? "chat-user-line"
-                      : "chat-assistant-line"
-                  }
-                >
-                  {entry.content}
-                </p>
-              ))}
-              {pending && <p className="chat-assistant-line">Thinking…</p>}
+              {messages.map((entry, index) =>
+                entry.role === "user" ? (
+                  <p key={`user-${index}`} className="chat-user-line">
+                    {entry.content}
+                  </p>
+                ) : (
+                  <AssistantAnswer
+                    key={`assistant-${index}`}
+                    content={entry.content}
+                    steps={entry.steps}
+                    stepsOpen={index === messages.length - 1}
+                  />
+                ),
+              )}
+              {pending && <p className="chat-assistant-line">Checking sources…</p>}
               {error && <p className="chat-error-line">{error}</p>}
             </div>
           </article>
