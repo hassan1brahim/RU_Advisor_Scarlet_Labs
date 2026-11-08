@@ -2,20 +2,13 @@ import "server-only";
 
 import type { ChatMessage } from "@/lib/chat/repository";
 import { LlmConfigError, LlmResponseError } from "@/lib/llm/errors";
-import { SYSTEM_INSTRUCTION } from "@/lib/llm/prompt";
-import {
-  handleWebSearchTool,
-  webSearchPromptInstruction,
-  webSearchToolDeclaration,
-} from "@/lib/websearch/tool";
-import type { WebResult } from "@/lib/websearch/types";
+import { systemInstruction } from "@/lib/llm/prompt";
+import { toolDeclarations, type ToolRun } from "@/lib/tools/registry";
 
 const DEFAULT_BASE_URL = "http://127.0.0.1:11434";
 const DEFAULT_MODEL = "hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M";
 const REQUEST_TIMEOUT_MS = 300_000;
-const MAX_TOOL_ROUNDS = 3;
-const MAX_RESULTS_TO_MODEL = 3;
-const MAX_EXCERPT_TO_MODEL = 200;
+const MAX_TOOL_ROUNDS = 4;
 
 interface OllamaToolCall {
   function: { name: string; arguments?: Record<string, unknown> | string };
@@ -44,19 +37,14 @@ function modelName(): string {
   return process.env.OLLAMA_MODEL?.trim() || DEFAULT_MODEL;
 }
 
-function webSearchEnabled(): boolean {
-  return process.env.WEB_SEARCH_TOOL_ENABLED?.trim().toLowerCase() !== "false";
-}
-
 function toOllamaMessages(
   history: ChatMessage[],
   latestUserMessage: string,
 ): OllamaChatMessage[] {
-  const system = webSearchEnabled()
-    ? `${SYSTEM_INSTRUCTION} ${webSearchPromptInstruction}`
-    : SYSTEM_INSTRUCTION;
-
-  const messages: OllamaChatMessage[] = [{ role: "system", content: system }];
+  const webSearch = toolDeclarations().some((d) => d.name === "web_search");
+  const messages: OllamaChatMessage[] = [
+    { role: "system", content: systemInstruction(webSearch) },
+  ];
 
   for (const message of history) {
     messages.push({
@@ -78,13 +66,6 @@ function parseToolArgs(raw: Record<string, unknown> | string | undefined): Recor
   } catch {
     return {};
   }
-}
-
-/** Sources are appended by code from the real search results, never written by the model. */
-function formatSources(sources: WebResult[]): string {
-  if (sources.length === 0) return "";
-  const lines = sources.map((s) => `- ${s.title}: ${s.url} (${s.caveat})`);
-  return `\n\nSources from web search (unofficial):\n${lines.join("\n")}`;
 }
 
 /** Remove Qwen-style thinking blocks if the model still emits them. */
@@ -123,7 +104,7 @@ async function requestOllama(
         keep_alive: "30m",
         options: {num_ctx:8192},
         ...(allowTools && {
-          tools: [{ type: "function", function: webSearchToolDeclaration }],
+          tools: toolDeclarations().map((d) => ({ type: "function", function: d })),
         }),
       }),
       signal: controller.signal,
@@ -175,14 +156,13 @@ async function requestOllama(
 export async function generateOllamaChatReply(
   history: ChatMessage[],
   latestUserMessage: string,
+  run: ToolRun,
 ): Promise<string> {
   const messages = toOllamaMessages(history, latestUserMessage);
-  const toolsEnabled = webSearchEnabled();
-  const sources = new Map<string, WebResult>();
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     // On the last round tools are withheld so the model must answer in text.
-    const allowTools = toolsEnabled && round < MAX_TOOL_ROUNDS;
+    const allowTools = round < MAX_TOOL_ROUNDS;
     const message = await requestOllama(messages, allowTools);
 
     const calls = message?.tool_calls;
@@ -195,30 +175,8 @@ export async function generateOllamaChatReply(
 
       for (const call of calls) {
         const name = call.function.name;
-        if (name === webSearchToolDeclaration.name) {
-          const result = await handleWebSearchTool(parseToolArgs(call.function.arguments));
-          const shown = result.results.slice(0, MAX_RESULTS_TO_MODEL);
-          for (const r of shown) sources.set(r.url, r);
-          const compact = {
-            status: result.status,
-            message: result.message,
-            notice: result.notice,
-            results: shown.map((r) => ({
-              title: r.title,
-              url: r.url,
-              sourceType: r.sourceType,
-              excerpt: r.excerpt.slice(0, MAX_EXCERPT_TO_MODEL),
-              caveat: r.caveat,
-            })),
-          };
-          messages.push({ role: "tool", tool_name: name, content: JSON.stringify(compact) });
-        } else {
-          messages.push({
-            role: "tool",
-            tool_name: name,
-            content: JSON.stringify({ error: "Unknown tool." }),
-          });
-        }
+        const output = await run.call(name, parseToolArgs(call.function.arguments));
+        messages.push({ role: "tool", tool_name: name, content: JSON.stringify(output) });
       }
       continue;
     }
@@ -227,7 +185,7 @@ export async function generateOllamaChatReply(
     if (!text) {
       throw new LlmResponseError("Ollama returned an empty response.");
     }
-    return text + formatSources([...sources.values()]);
+    return text;
   }
 
   throw new LlmResponseError("Ollama did not produce an answer.");
