@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { takeChatSlot, visitorKey } from "@/lib/guard/rateLimit";
 import {
   MAX_MESSAGE_LENGTH,
   normalizeHistory,
@@ -20,6 +21,18 @@ function jsonError(message: string, status: number) {
 }
 
 export async function POST(request: Request) {
+  const slot = takeChatSlot(visitorKey(request));
+  if (!slot.ok) {
+    const message =
+      slot.reason === "daily"
+        ? "RU Advisor has hit its daily question limit. Please try again tomorrow."
+        : "Too many questions in a short time. Please wait a few minutes.";
+    return NextResponse.json(
+      { error: message },
+      { status: 429, headers: { "Retry-After": String(slot.retryAfterSeconds) } },
+    );
+  }
+
   let body: ChatRequestBody;
 
   try {

@@ -40,7 +40,8 @@ export async function checkCourseCodes(
   if (total === 0) return { note: "", step: null };
 
   // Codes a tool returned this turn came from Rutgers data; only the rest need a lookup.
-  const full = codes.full.filter((code) => !seen.has(code));
+  // A full code also counts when the tool gave its short form ("198:111" for "01:198:111").
+  const full = codes.full.filter((code) => !seen.has(code) && !seen.has(code.slice(3)));
   const short = codes.short.filter((code) => !seen.has(code));
   if (full.length + short.length === 0) {
     return {

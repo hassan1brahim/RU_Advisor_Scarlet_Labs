@@ -1,8 +1,13 @@
+import { importAllowed } from "@/lib/guard/importSecret";
 import { replaceStoredCourses } from "@/lib/soc/repository";
 import { fetchSocCourses } from "@/lib/soc/source";
 import { parseTerm } from "@/lib/soc/term";
 
 export async function POST(request: Request) {
+  if (!importAllowed(request)) {
+    return Response.json({ error: "Import is not allowed." }, { status: 403 });
+  }
+
   let body: unknown;
 
   try {
