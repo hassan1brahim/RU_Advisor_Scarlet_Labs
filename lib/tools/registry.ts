@@ -42,7 +42,10 @@ const declarations: ToolDeclaration[] = [
     name: "search_courses",
     description:
       "Search the Rutgers Schedule of Classes for one term. Returns course codes, titles, credits, " +
-      "prerequisites, core codes and instructors. Search by title words (\"data structures\") or " +
+      "prerequisites, core codes, instructors and sections: each section's number (e.g. \"01\", \"H1\"), " +
+      "index (what students register with), open, and honors (true = honors-only section). Open status is " +
+      "from the last import and seats change fast, so tell students to confirm in WebReg. " +
+      "Search by title words (\"data structures\") or " +
       "by subject:number (\"198:112\"). A subject number alone (\"198\") lists that department.",
     parameters: {
       type: "object",
@@ -107,11 +110,35 @@ function clip(value: string, max: number): string {
   return value.length <= max ? value : `${value.slice(0, max - 1)}…`;
 }
 
+const MAX_SECTIONS_PER_COURSE = 40;
+
+/**
+ * Honors if Rutgers tags an honors program, the notes say honors, or it is an H section of an
+ * undergrad course. Grad research sections also use H1-H3 (e.g. 16:750:702), so those don't count.
+ */
+function isHonorsSection(section: Record<string, unknown>, courseNumber: string): boolean {
+  if (Array.isArray(section.honorPrograms) && section.honorPrograms.length > 0) return true;
+  if (/HONOR/i.test(text(section.sectionNotes))) return true;
+  const undergrad = Number(courseNumber) < 500;
+  return undergrad && /^H/i.test(text(section.number));
+}
+
 /** The fields an advisor answer needs from one Schedule of Classes record. */
 export function compactCourse(course: RawSocCourse) {
   const sections = Array.isArray(course.sections) ? course.sections : [];
   const instructors = new Set<string>();
+  const courseNumber = text(course.courseNumber) || text(course.courseString).split(":")[2] || "";
+  const sectionRows = sections.slice(0, MAX_SECTIONS_PER_COURSE).map((raw) => {
+    const section = raw as Record<string, unknown>;
+    return {
+      number: text(section.number),
+      index: text(section.index),
+      open: section.openStatus === true,
+      honors: isHonorsSection(section, courseNumber),
+    };
+  });
   for (const section of sections) {
+
     const list = (section as { instructors?: unknown }).instructors;
     if (!Array.isArray(list)) continue;
     for (const person of list) {
@@ -132,7 +159,8 @@ export function compactCourse(course: RawSocCourse) {
     credits: typeof course.credits === "number" ? course.credits : null,
     prerequisites: clip(stripHtml(text(course.preReqNotes)), 200) || null,
     core: [...new Set(coreCodes)],
-    sections: sections.length,
+    section_count: sections.length,
+    sections: sectionRows,
     instructors: [...instructors].slice(0, 4),
   };
 }
