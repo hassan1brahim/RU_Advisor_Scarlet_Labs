@@ -25,8 +25,8 @@ describe("compactCourse", () => {
       preReqNotes: "(01:198:111 INTRO COMPUTER SCI )",
       coreCodes: [{ coreCode: "QQ" }, { coreCode: "QQ" }],
       sections: [
-        { instructors: [{ name: "CENTENO" }] },
-        { instructors: [{ name: "CENTENO" }, { name: "GOEL, APOORVA" }] },
+        { number: "01", index: "14501", openStatus: false, instructors: [{ name: "CENTENO" }] },
+        { number: "H1", index: "14502", openStatus: true, instructors: [{ name: "CENTENO" }, { name: "GOEL, APOORVA" }] },
       ],
     });
     expect(course).toEqual({
@@ -35,9 +35,28 @@ describe("compactCourse", () => {
       credits: 4,
       prerequisites: "(01:198:111 INTRO COMPUTER SCI )",
       core: ["QQ"],
-      sections: 2,
+      section_count: 2,
+      sections: [
+        { number: "01", index: "14501", open: false, honors: false },
+        { number: "H1", index: "14502", open: true, honors: true },
+      ],
       instructors: ["CENTENO", "APOORVA GOEL"],
     });
+  });
+});
+
+describe("honors sections", () => {
+  const section = (extra: Record<string, unknown>) =>
+    compactCourse({ courseString: "16:750:702", sections: [{ number: "H3", index: "1", ...extra }] })
+      .sections[0].honors;
+
+  it("doesn't treat a grad research H section as honors", () => {
+    expect(section({})).toBe(false);
+  });
+
+  it("trusts Rutgers' honors program tags and notes", () => {
+    expect(section({ honorPrograms: [{ code: "8" }] })).toBe(true);
+    expect(section({ sectionNotes: "OPEN TO HONORS COLLEGE ONLY" })).toBe(true);
   });
 });
 
