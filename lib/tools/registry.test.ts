@@ -98,3 +98,19 @@ describe("defaultTerm", () => {
     expect(defaultTerm(new Date(2026, 5, 1))).toEqual({ year: 2026, term: "9", campus: "NB" });
   });
 });
+
+describe("Rutgers web tools", () => {
+  it("cites a page it read and doesn't treat its course codes as Rutgers data", async () => {
+    const page = await import("@/lib/rutgersweb/page");
+    vi.spyOn(page, "readRutgersPage").mockResolvedValue({
+      status: "ok", url: "https://cs.rutgers.edu/syn", title: "Synopses", text: "01:198:344 covers algorithms.",
+      truncated: false, links: [], message: "",
+    });
+    const run = new ToolRun();
+    const output = (await run.call("read_rutgers_page", { url: "https://cs.rutgers.edu/syn" })) as { status: string };
+    expect(output.status).toBe("ok");
+    expect([...run.sources.keys()]).toEqual(["https://cs.rutgers.edu/syn"]);
+    expect(run.sources.get("https://cs.rutgers.edu/syn")?.sourceType).toBe("rutgers_official");
+    expect(run.seenCodes.has("01:198:344")).toBe(false);
+  });
+});
