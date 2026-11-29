@@ -1,6 +1,7 @@
 import "server-only";
 
 import { defaultTerm, termLabel } from "@/lib/soc/term";
+import { rutgersWebEnabled, rutgersWebPromptInstruction } from "@/lib/rutgersweb/tool";
 import { webSearchPromptInstruction } from "@/lib/websearch/tool";
 
 export function systemInstruction(webSearch: boolean): string {
@@ -14,5 +15,6 @@ export function systemInstruction(webSearch: boolean): string {
     "Answer in short Markdown: the direct answer first, then a few bullets. Write course codes in full, like 01:198:112. Do not write URLs yourself. Never use em dashes; use a colon, comma or period.",
   ];
   if (webSearch) lines.push(webSearchPromptInstruction);
+  if (rutgersWebEnabled()) lines.push(rutgersWebPromptInstruction);
   return lines.join(" ");
 }
