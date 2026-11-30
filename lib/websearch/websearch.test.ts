@@ -146,3 +146,36 @@ test("instruction-like text stays inert excerpt data with untrusted notice", asy
   expect(out.status).toBe("ok");
   expect(webSearchToolDeclaration.name).toBe("web_search");
 });
+
+// Rate My Professors + extra filters
+test("ratings and both filters send the right domains; RMP labeled as student opinion", async () => {
+  mockFetch(200, {
+    results: [
+      {
+        title: "Prof Smith - Rate My Professors",
+        url: "https://www.ratemyprofessors.com/professor/123",
+        content: "Smith: quality 4.2 from 30 ratings",
+      },
+    ],
+  });
+  const r = await webSearch("Smith professor", "ratings");
+  expect(calls[0].body.include_domains).toEqual(["ratemyprofessors.com"]);
+  expect(r.results[0].sourceType).toBe("rmp_ratings");
+  expect(r.results[0].caveat).toMatch(/not official/i);
+  await webSearch("housing", "both");
+  expect(calls[1].body.include_domains).toEqual(["reddit.com", "rutgers.edu"]);
+});
+
+test("recent results rank ahead of stale ones", async () => {
+  mockFetch(200, {
+    results: [
+      { title: "housing old", url: "https://example.com/old", content: "housing", published_date: "2019-01-01" },
+      { title: "housing new", url: "https://example.com/new", content: "housing", published_date: "2026-06-01" },
+    ],
+  });
+  const r = await webSearch("housing");
+  expect(r.results.map((x) => x.url)).toEqual([
+    "https://example.com/new",
+    "https://example.com/old",
+  ]);
+});
