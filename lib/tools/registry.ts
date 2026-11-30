@@ -2,6 +2,7 @@ import "server-only";
 
 import type { RawSocCourse } from "@/lib/soc/source";
 import { extractCourseCodes } from "@/lib/tools/courseCheck";
+import { instructorName, sectionDetails } from "@/lib/soc/sections";
 import { defaultTerm, parseTerm, termLabel, type SocTerm } from "@/lib/soc/term";
 import {
   lookupCourses,
@@ -24,6 +25,8 @@ import type { WebResult } from "@/lib/websearch/types";
 
 // Small limits keep a 4B local model inside its 8k context.
 const MAX_COURSES_TO_MODEL = 8;
+// Section times, rooms and instructors only when a search finds this few courses (one course asked about by code).
+const MAX_COURSES_WITH_SECTION_DETAILS = 2;
 const MAX_DEGREES_TO_MODEL = 8;
 const MAX_MATCHES_TO_MODEL = 15;
 const MAX_REQUIREMENTS_CHARS = 3000;
@@ -54,7 +57,9 @@ const declarations: ToolDeclaration[] = [
     description:
       "Search the Rutgers Schedule of Classes for one term. Returns course codes, titles, credits, " +
       "prerequisites, core codes, instructors and sections: each section's number (e.g. \"01\", \"H1\"), " +
-      "index (what students register with), open, and honors (true = honors-only section). Open status is " +
+      "index (what students register with), open, and honors (true = honors-only section). When the search " +
+      "finds 1 or 2 courses, each section also has instructors, campus and meetings (days, times, type, room), " +
+      "so search by subject:number to see them. Open status is " +
       "from the last import and seats change fast, so tell students to confirm in WebReg. " +
       "Search by title words (\"data structures\") or " +
       "by subject:number (\"198:112\"). A subject number alone (\"198\") lists that department.",
@@ -136,7 +141,7 @@ function isHonorsSection(section: Record<string, unknown>, courseNumber: string)
 }
 
 /** The fields an advisor answer needs from one Schedule of Classes record. */
-export function compactCourse(course: RawSocCourse) {
+export function compactCourse(course: RawSocCourse, withSectionDetails = true) {
   const sections = Array.isArray(course.sections) ? course.sections : [];
   const instructors = new Set<string>();
   const courseNumber = text(course.courseNumber) || text(course.courseString).split(":")[2] || "";
@@ -147,16 +152,14 @@ export function compactCourse(course: RawSocCourse) {
       index: text(section.index),
       open: section.openStatus === true,
       honors: isHonorsSection(section, courseNumber),
+      ...(withSectionDetails ? sectionDetails(section) : {}),
     };
   });
   for (const section of sections) {
-
     const list = (section as { instructors?: unknown }).instructors;
     if (!Array.isArray(list)) continue;
     for (const person of list) {
-      // SOC writes "LAST, FIRST"; flip it so a list of names reads unambiguously.
-      const [last, first] = text((person as { name?: unknown }).name).split(",").map((p) => p.trim());
-      const name = first ? `${first} ${last}` : last;
+      const name = instructorName(person);
       if (name) instructors.add(name);
     }
   }
@@ -264,7 +267,9 @@ export class ToolRun {
       return { status: "not_imported", term: termLabel(term), message: detail };
     }
 
-    const courses = result.data.slice(0, MAX_COURSES_TO_MODEL).map(compactCourse);
+    const shown = result.data.slice(0, MAX_COURSES_TO_MODEL);
+    const details = shown.length <= MAX_COURSES_WITH_SECTION_DETAILS;
+    const courses = shown.map((course) => compactCourse(course, details));
     this.step(
       "search_courses",
       label,
