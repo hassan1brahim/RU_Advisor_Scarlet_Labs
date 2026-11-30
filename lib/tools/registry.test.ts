@@ -37,11 +37,30 @@ describe("compactCourse", () => {
       core: ["QQ"],
       section_count: 2,
       sections: [
-        { number: "01", index: "14501", open: false, honors: false },
-        { number: "H1", index: "14502", open: true, honors: true },
+        { number: "01", index: "14501", open: false, honors: false, instructors: ["CENTENO"], campus: null, meetings: [] },
+        {
+          number: "H1",
+          index: "14502",
+          open: true,
+          honors: true,
+          instructors: ["CENTENO", "APOORVA GOEL"],
+          campus: null,
+          meetings: [],
+        },
       ],
       instructors: ["CENTENO", "APOORVA GOEL"],
     });
+  });
+});
+
+describe("section details", () => {
+  it("are left out when a search returns many courses", () => {
+    const course = compactCourse(
+      { courseString: "01:198:211", sections: [{ number: "01", index: "14447", instructors: [{ name: "FIRNER" }] }] },
+      false,
+    );
+    expect(course.sections[0]).toEqual({ number: "01", index: "14447", open: false, honors: false });
+    expect(course.instructors).toEqual(["FIRNER"]);
   });
 });
 
