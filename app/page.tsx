@@ -1,34 +1,40 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import Link from "next/link";
+import { FormEvent, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
-import {
-  clearSession,
-  setPendingUserMessage,
-} from "@/lib/chat/session";
+import { ArrowUp } from "@/app/icons";
+import { NO_CHATS, chatsSnapshot, newChatId, saveChat, subscribeChats } from "@/lib/chat/history";
+import { markAutoSend } from "@/lib/chat/session";
 
-function ArrowUp() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 19V5M6.5 10.5 12 5l5.5 5.5" />
-    </svg>
-  );
-}
+/** Questions the current tools can answer well, shown as one-tap starters. */
+const STARTER_PROMPTS = [
+  "Which sections of 01:198:211 are open?",
+  "What can I take after 01:198:112?",
+  "What are the prerequisites for Linear Algebra?",
+  "What does the Computer Science major require?",
+  "Which requirements does 01:640:250 count toward?",
+];
 
 export default function Home() {
   const router = useRouter();
   const [input, setInput] = useState("");
+  // Saved chats live in localStorage; the server render sees none.
+  const recent = useSyncExternalStore(subscribeChats, chatsSnapshot, () => NO_CHATS).slice(0, 4);
+
+  function start(question: string) {
+    const clean = question.trim();
+    if (!clean) return;
+    const id = newChatId();
+    saveChat(id, [{ role: "user", content: clean }]);
+    markAutoSend(id);
+    router.push(`/chat?id=${id}`);
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const clean = input.trim();
-    if (!clean) return;
-
-    clearSession();
-    setPendingUserMessage(clean);
-    setInput("");
-    router.push("/chat");
+    start(input);
   }
 
   return (
@@ -44,6 +50,7 @@ export default function Home() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder="Try ‘What should I take next semester?’"
+              enterKeyHint="send"
             />
             <button
               type="submit"
@@ -55,6 +62,27 @@ export default function Home() {
             </button>
           </form>
         </div>
+
+        <div className="starters" aria-label="Example questions">
+          {STARTER_PROMPTS.map((prompt) => (
+            <button key={prompt} type="button" className="starter" onClick={() => start(prompt)}>
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        {recent.length > 0 && (
+          <nav className="recent-chats" aria-label="Recent chats">
+            <h2>Pick up where you left off</h2>
+            <ul>
+              {recent.map((chat) => (
+                <li key={chat.id}>
+                  <Link href={`/chat?id=${chat.id}`}>{chat.title}</Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
       </section>
     </main>
   );
