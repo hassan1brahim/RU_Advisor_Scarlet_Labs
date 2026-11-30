@@ -1,5 +1,5 @@
 import {
-  MAX_RESULTS, dedupe, isRelevant, normalize, queryTerms, rankByFreshness,
+  MAX_RESULTS, dedupe, isRelevant, isSubstantive, normalize, queryTerms, rankByFreshness,
 } from "./normalize";
 import type { SourceFilter, WebSearchResponse, WebSearchStatus } from "./types";
 
@@ -123,7 +123,8 @@ export async function webSearch(
   const normalized = rawItems
     .map((r) => (r && typeof r === "object" ? normalize(r as Record<string, unknown>) : null))
     .filter((r): r is NonNullable<typeof r> => r !== null)
-    .filter((r) => isRelevant(r, terms));
+    .filter((r) => isRelevant(r, terms))
+    .filter(isSubstantive);
   const results = rankByFreshness(dedupe(normalized)).slice(0, MAX_RESULTS);
 
   const value: WebSearchResponse = results.length
