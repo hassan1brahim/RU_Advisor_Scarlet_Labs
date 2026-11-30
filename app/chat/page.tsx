@@ -1,220 +1,184 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { AssistantAnswer } from "@/app/chat/AssistantAnswer";
-import { clipHistory } from "@/lib/chat/repository";
+import { ArrowUp } from "@/app/icons";
+import { NO_CHATS, chatsSnapshot, deleteChat, saveChat, subscribeChats } from "@/lib/chat/history";
 import {
   type DisplayMessage,
-  clearSession,
-  ensureFirstTurn,
-  getMessages,
-  getPendingUserMessage,
-  setMessages,
+  isReplying,
+  replyError,
+  replyTo,
+  subscribeReplies,
+  takeAutoSend,
 } from "@/lib/chat/session";
-import type { ChatReply } from "@/lib/tools/types";
 
-function ArrowUp() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 19V5M6.5 10.5 12 5l5.5 5.5" />
-    </svg>
-  );
-}
+const noop = () => () => {};
 
-async function requestReply(
-  message: string,
-  history: DisplayMessage[],
-): Promise<ChatReply> {
-  const response = await fetch("/api/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message,
-      // Steps stay in the browser; the model only needs the text.
-      messages: clipHistory(history).map(({ role, content }) => ({ role, content })),
-    }),
-  });
-
-  const data = (await response.json()) as Partial<ChatReply> & {
-    error?: string;
-  };
-
-  if (!response.ok || typeof data.answer !== "string") {
-    throw new Error(data.error || "Chat is temporarily unavailable.");
-  }
-
-  return { answer: data.answer, steps: Array.isArray(data.steps) ? data.steps : [] };
-}
-
-export default function ChatPage() {
+function ChatView() {
   const router = useRouter();
-  const [messages, setLocalMessages] = useState<DisplayMessage[]>([]);
+  const id = useSearchParams().get("id");
+
+  // Chats are in localStorage and replies are tracked in lib/chat/session: read both as stores.
+  const chats = useSyncExternalStore(subscribeChats, chatsSnapshot, () => NO_CHATS);
+  const pending = useSyncExternalStore(subscribeReplies, () => isReplying(id), () => false);
+  const error = useSyncExternalStore(subscribeReplies, () => replyError(id), () => null);
+  // False during the server render and hydration, when localStorage can't be read yet.
+  const inBrowser = useSyncExternalStore(noop, () => true, () => false);
+
   const [input, setInput] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
 
+  const chat = chats.find((c) => c.id === id);
+  const messages = chat?.messages ?? [];
+
+  // No such chat (just deleted, or an old link): open the newest one, or go home.
   useEffect(() => {
-    let cancelled = false;
+    if (inBrowser && !chat) router.replace(chats[0] ? `/chat?id=${chats[0].id}` : "/");
+  }, [inBrowser, chat, chats, router]);
 
-    async function bootstrap() {
-      const existing = getMessages();
-      const pendingMessage = getPendingUserMessage();
+  // The home page just made this chat: send its first question once.
+  useEffect(() => {
+    if (chat && takeAutoSend(chat.id)) void replyTo(chat.id, chat.messages);
+  }, [chat]);
 
-      if (!pendingMessage && existing.length === 0) {
-        router.replace("/");
-        return;
-      }
+  // Keep the newest message in view.
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages.length, pending]);
 
-      if (existing.length > 0) {
-        setLocalMessages(existing);
-        setReady(true);
-      } else if (pendingMessage) {
-        setLocalMessages([{ role: "user", content: pendingMessage }]);
-        setReady(true);
-      }
-
-      const firstTurn = ensureFirstTurn((message) => requestReply(message, []));
-      if (!firstTurn) {
-        return;
-      }
-
-      setPending(true);
-      setError(null);
-
-      try {
-        const next = await firstTurn;
-        if (!cancelled) {
-          setLocalMessages(next);
-        }
-      } catch (err: unknown) {
-        if (!cancelled) {
-          const messageText =
-            err instanceof Error
-              ? err.message
-              : "Chat is temporarily unavailable.";
-          setError(messageText);
-        }
-      } finally {
-        if (!cancelled) {
-          setPending(false);
-        }
-      }
-    }
-
-    void bootstrap();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [router]);
-
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
     const clean = input.trim();
-    if (!clean || pending) return;
+    if (!id || !clean || pending) return;
 
+    // Save the question first so it shows right away; the reply follows.
+    const next: DisplayMessage[] = [...messages, { role: "user", content: clean }];
+    saveChat(id, next);
     setInput("");
-    setError(null);
-    setPending(true);
-
-    const history = messages;
-
-    try {
-      const reply = await requestReply(clean, history);
-      const next: DisplayMessage[] = [
-        ...history,
-        { role: "user", content: clean },
-        { role: "assistant", content: reply.answer, steps: reply.steps },
-      ];
-      setMessages(next);
-      setLocalMessages(next);
-    } catch (err: unknown) {
-      const messageText =
-        err instanceof Error ? err.message : "Chat is temporarily unavailable.";
-      setError(messageText);
-    } finally {
-      setPending(false);
-    }
+    void replyTo(id, next);
   }
 
-  function discardAndGoHome() {
-    clearSession();
-    router.push("/");
-  }
+  if (!chat) return null;
 
-  if (!ready) {
-    return null;
-  }
-
-  const latestUser = [...messages]
-    .reverse()
-    .find((entry) => entry.role === "user");
+  const title = chat.title;
+  const unanswered = messages[messages.length - 1]?.role === "user";
 
   return (
-    <main className="site-shell">
-      <section className="hero chat-hero" id="top">
-        <div className="chat-top">
-          <Link href="/" className="chat-home-link">
-            RU Advisor
-          </Link>
+    <div className={`chat-app${listOpen ? " list-open" : ""}`}>
+      <aside className="chat-sidebar" aria-label="Saved chats">
+        <Link href="/" className="chat-brand">
+          RU Advisor
+        </Link>
+        <Link href="/" className="new-chat">
+          + New chat
+        </Link>
+        <ul className="chat-list">
+          {chats.map((saved) => (
+            <li key={saved.id} className={saved.id === id ? "active" : undefined}>
+              <Link
+                href={`/chat?id=${saved.id}`}
+                onClick={() => setListOpen(false)}
+                aria-current={saved.id === id ? "page" : undefined}>
+                {saved.title}
+              </Link>
+              <button type="button" aria-label={`Delete chat: ${saved.title}`} onClick={() => deleteChat(saved.id)}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="sidebar-note">Chats are saved in this browser only.</p>
+      </aside>
+      {listOpen && (
+        <button type="button" className="sidebar-scrim" aria-label="Close saved chats" onClick={() => setListOpen(false)} />
+      )}
+
+      <section className="chat-main">
+        <header className="chat-header">
           <button
             type="button"
-            className="close-answer chat-discard"
-            onClick={discardAndGoHome}
-            aria-label="Discard conversation and go home"
+            className="list-button"
+            aria-label="Show saved chats"
+            aria-expanded={listOpen}
+            onClick={() => setListOpen(true)}
           >
-            ×
+            <span />
           </button>
-        </div>
+          <h1 className="chat-title">{title}</h1>
+          <Link href="/" className="header-new-chat" aria-label="New chat">
+            +
+          </Link>
+        </header>
 
-        <div className="visual chat-visual">
-          <article className="answer-card chat-thread">
-            <span>RU Advisor</span>
-            {latestUser && <h2>{latestUser.content}</h2>}
-
-            <div className="chat-messages">
-              {messages.map((entry, index) =>
-                entry.role === "user" ? (
-                  <p key={`user-${index}`} className="chat-user-line">
-                    {entry.content}
-                  </p>
-                ) : (
+        <div className="chat-scroll">
+          <div className="chat-column" aria-live="polite">
+            {messages.map((entry, index) =>
+              entry.role === "user" ? (
+                <div key={index} className="bubble-row from-user">
+                  <p className="bubble user-bubble">{entry.content}</p>
+                </div>
+              ) : (
+                <div key={index} className="bubble-row from-advisor">
+                  <span className="avatar" aria-hidden="true">
+                    RU
+                  </span>
                   <AssistantAnswer
-                    key={`assistant-${index}`}
                     content={entry.content}
                     steps={entry.steps}
                     stepsOpen={index === messages.length - 1}
                   />
-                ),
-              )}
-              {pending && <p className="chat-assistant-line">Checking sources…</p>}
-              {error && <p className="chat-error-line">{error}</p>}
-            </div>
-          </article>
+                </div>
+              ),
+            )}
 
-          <form className="prompt" onSubmit={submit}>
-            <input
-              aria-label="Ask a follow-up"
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder="Ask a follow-up"
-              disabled={pending}
-            />
-            <button
-              type="submit"
-              className="send-button"
-              aria-label="Ask a follow-up"
-              disabled={!input.trim() || pending}
-            >
-              <ArrowUp />
-            </button>
-          </form>
+            {pending && (
+              <div className="bubble-row from-advisor">
+                <span className="avatar" aria-hidden="true">
+                  RU
+                </span>
+                <p className="bubble assistant-bubble typing">Checking sources…</p>
+              </div>
+            )}
+
+            {!pending && unanswered && (
+              <p className="chat-error" role="alert">
+                {error ?? "This question hasn't been answered yet."}{" "}
+                <button type="button" onClick={() => void replyTo(chat.id, messages)}>
+                  Try again
+                </button>
+              </p>
+            )}
+            <div ref={endRef} />
+          </div>
         </div>
+
+        <form className="composer" onSubmit={submit}>
+          <input
+            aria-label="Ask a follow-up"
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder="Ask a follow-up"
+            enterKeyHint="send"
+          />
+          <button type="submit" className="send-button" aria-label="Send" disabled={!input.trim() || pending}>
+            <ArrowUp />
+          </button>
+        </form>
       </section>
-    </main>
+    </div>
+  );
+}
+
+export default function ChatPage() {
+  // useSearchParams needs a Suspense boundary in the app router.
+  return (
+    <Suspense fallback={null}>
+      <ChatView />
+    </Suspense>
   );
 }

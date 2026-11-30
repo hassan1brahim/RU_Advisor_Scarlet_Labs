@@ -48,7 +48,7 @@ export function AssistantAnswer({
   stepsOpen: boolean;
 }) {
   return (
-    <div className="chat-assistant-line">
+    <div className="bubble assistant-bubble">
       <StepsPanel steps={steps ?? []} open={stepsOpen} />
       <div className="markdown">
         <ReactMarkdown
@@ -58,6 +58,12 @@ export function AssistantAnswer({
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {children}
               </a>
+            ),
+            // Wide tables scroll sideways instead of stretching the bubble on phones.
+            table: ({ children }) => (
+              <div className="table-wrap">
+                <table>{children}</table>
+              </div>
             ),
           }}
         >
