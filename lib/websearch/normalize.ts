@@ -35,6 +35,12 @@ export function classify(domain: string): { sourceType: SourceType; caveat: stri
       caveat: "Student/community discussion, not official Rutgers policy.",
     };
   }
+  if (domain === "ratemyprofessors.com" || domain.endsWith(".ratemyprofessors.com")) {
+    return {
+      sourceType: "rmp_ratings",
+      caveat: "Individual student ratings on Rate My Professors, not official Rutgers evaluations.",
+    };
+  }
   if (domain === "rutgers.edu" || domain.endsWith(".rutgers.edu")) {
     return {
       sourceType: "rutgers_official",
@@ -90,4 +96,16 @@ export function isRelevant(item: WebResult, terms: string[]): boolean {
   if (terms.length === 0) return true;
   const text = `${item.title} ${item.excerpt}`.toLowerCase();
   return terms.some((t) => text.includes(t));
+}
+
+// Results older than two years go behind newer ones; undated results keep their place.
+export function rankByFreshness(items: WebResult[], now: number = Date.now()): WebResult[] {
+  const TWO_YEARS_MS = 2 * 365 * 24 * 3600 * 1000;
+  const fresh: WebResult[] = [];
+  const stale: WebResult[] = [];
+  for (const r of items) {
+    const t = r.published ? Date.parse(r.published) : NaN;
+    (Number.isFinite(t) && now - t > TWO_YEARS_MS ? stale : fresh).push(r);
+  }
+  return [...fresh, ...stale];
 }
