@@ -41,7 +41,7 @@ import {
 } from "@/atlas/lib/plan-timeline"
 import { capture } from "@/atlas/lib/analytics"
 import { capturePlanWrite } from "@/atlas/lib/plan-analytics"
-import { visibleUpcomingTerms } from "@/atlas/lib/plan-semesters"
+import { isOptionalSession, visibleUpcomingTerms } from "@/atlas/lib/plan-semesters"
 import { prereqCreditSet, prereqsMet } from "@/atlas/lib/prereqs"
 import {
   PLANNING_HORIZON_TERMS,
@@ -753,8 +753,9 @@ function UpcomingBoard({
             onDeleteSemester={
               // Any future term can go; the current term never can.
               row.kind !== "current" &&
-              termOrdinal(row.year, row.term) >
-                termOrdinal(currentTerm().year, currentTerm().term)
+              (termOrdinal(row.year, row.term) >
+                termOrdinal(currentTerm().year, currentTerm().term) ||
+                (row.kind === "empty" && isOptionalSession(row.term)))
                 ? () => {
                     void onReplace(
                       inputs(

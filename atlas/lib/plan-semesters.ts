@@ -12,6 +12,11 @@ function keyOf(term: Semester): string {
   return `${term.year}:${term.term}`
 }
 
+/** Winter and Summer are optional sessions; Fall and Spring are the academic year. */
+export function isOptionalSession(term: string): boolean {
+  return term === "winter" || term === "summer"
+}
+
 export function visibleUpcomingTerms(
   rows: PlanTimelineRow[],
   opts: { lookahead?: number; added?: Semester[]; hidden?: Semester[] } = {},
@@ -22,8 +27,10 @@ export function visibleUpcomingTerms(
   // Removed by the student. Only ever hides an EMPTY future term: the current
   // term and any term holding courses always show.
   const hidden = new Set((opts.hidden ?? []).map(keyOf))
+  // An empty Winter or Summer can go even as the current row: from December 1 the
+  // "current" term is Winter, which pinned an empty session nobody asked for.
   const isHidden = (row: PlanTimelineRow, index: number) =>
-    row.kind === "empty" && index !== 0 && hidden.has(keyOf(row))
+    row.kind === "empty" && (index !== 0 || isOptionalSession(row.term)) && hidden.has(keyOf(row))
   const kept = rows.filter(
     (row, index) =>
       !isHidden(row, index) &&
