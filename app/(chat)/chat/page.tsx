@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { AssistantAnswer } from "@/app/chat/AssistantAnswer";
+import { AssistantAnswer } from "./AssistantAnswer";
 import { ArrowUp } from "@/app/icons";
 import { NO_CHATS, chatsSnapshot, deleteChat, saveChat, subscribeChats } from "@/lib/chat/history";
 import {
@@ -74,7 +74,7 @@ function ChatView() {
         <Link href="/" className="chat-brand">
           RU Advisor
         </Link>
-        <Link href="/" className="new-chat">
+        <Link href="/ask" className="new-chat">
           + New chat
         </Link>
         <ul className="chat-list">
@@ -110,7 +110,7 @@ function ChatView() {
             <span />
           </button>
           <h1 className="chat-title">{title}</h1>
-          <Link href="/" className="header-new-chat" aria-label="New chat">
+          <Link href="/ask" className="header-new-chat" aria-label="New chat">
             +
           </Link>
         </header>
