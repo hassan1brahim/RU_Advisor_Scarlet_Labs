@@ -18,9 +18,9 @@ import type { AppTheme } from "@/atlas/lib/theme"
 export const ATLAS_PANEL_WIDTH = 420
 
 const SUGGESTIONS = [
-  "What should I take next semester to stay on track?",
-  "Which courses count toward both my major and minor?",
-  "What is left for my minor?",
+  "Plan my remaining semesters so I graduate on time",
+  "Add the courses I still need for my minor",
+  "Balance my plan so no semester is too heavy",
 ]
 
 /** Counts of what one update_plan result applied, for analytics. */
@@ -138,7 +138,7 @@ export function AtlasPlanPanel({
       {turns.length === 0 && !running && !pending && (
         <div style={{ padding: "8px 2px" }}>
           <p style={{ margin: "0 0 12px", fontSize: 14, color: t.textSec, lineHeight: 1.5 }}>
-            Ask {ADVISOR_NAME} about your plan. It reads your record and requirements before it answers.
+            Ask {ADVISOR_NAME} to build or change your plan. Changes land on the board as you watch, and you can undo them.
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {SUGGESTIONS.map((s) => (
@@ -246,7 +246,7 @@ export function AtlasPlanPanel({
       value={input}
       onValueChange={setInput}
       onSend={(text) => send(text)}
-      placeholder={`Ask ${ADVISOR_NAME} about your plan…`}
+      placeholder={`Ask ${ADVISOR_NAME} to change your plan…`}
       disabled={running}
       isLoading={running}
       onStop={stop}
@@ -278,7 +278,7 @@ export function AtlasPlanPanel({
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 15, fontWeight: 800 }}>{ADVISOR_NAME}</span>
-          <span style={{ display: "block", fontSize: 11, color: t.textMuted }}>Reads your record</span>
+          <span style={{ display: "block", fontSize: 11, color: t.textMuted }}>Edits your plan live</span>
         </span>
         {button(newChat, "New chat", <Plus size={15} />, running)}
         {button(onClose, "Close", <X size={15} />)}

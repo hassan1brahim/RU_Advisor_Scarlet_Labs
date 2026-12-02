@@ -17,6 +17,7 @@ const ALLOWED = [
   /^terms$/,
   /^graph\/.+$/,
   /^calendars(\/active)?$/,
+  /^advisor\/.+$/,
 ];
 
 async function forward(req: NextRequest, path: string, token: string, body: ArrayBuffer | null) {
