@@ -3,13 +3,15 @@ import "server-only";
 import type { ChatMessage } from "@/lib/chat/repository";
 import { LlmConfigError, LlmResponseError } from "@/lib/llm/errors";
 import { systemInstruction } from "@/lib/llm/prompt";
+import { FINAL_ANSWER_NUDGE, hasToolMarkup } from "@/lib/llm/toolMarkup";
 import { toolDeclarations, type ToolRun } from "@/lib/tools/registry";
 
 const API_URL = "https://api.deepseek.com/chat/completions";
 // `deepseek-chat` was retired 2026-07-24; v4-flash is the explicit id.
 const DEFAULT_MODEL = "deepseek-v4-flash";
 const REQUEST_TIMEOUT_MS = 90_000;
-const MAX_TOOL_ROUNDS = 4;
+// Multi-program questions need 5-8 rounds; 4 cut them off mid-research.
+const MAX_TOOL_ROUNDS = 8;
 
 interface DeepSeekToolCall {
   id: string;
@@ -105,8 +107,9 @@ export async function generateDeepSeekChatReply(
   ];
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-    // On the last round tools are withheld so the model must answer in text.
+    // On the last round tools are withheld, and the model is told so, or it writes a tool call as text.
     const allowTools = round < MAX_TOOL_ROUNDS;
+    if (!allowTools) messages.push({ role: "user", content: FINAL_ANSWER_NUDGE });
     const message = await requestDeepSeek(messages, allowTools);
 
     const calls = message?.tool_calls;
@@ -122,7 +125,13 @@ export async function generateDeepSeekChatReply(
 
     const text = message?.content?.trim();
     if (!text) throw new LlmResponseError("DeepSeek returned an empty response.");
-    return text;
+    if (!hasToolMarkup(text)) return text;
+
+    // Tool markup is never shown: ask once more for a plain answer with tools withheld.
+    messages.push({ role: "user", content: FINAL_ANSWER_NUDGE });
+    const retry = (await requestDeepSeek(messages, false))?.content?.trim();
+    if (retry && !hasToolMarkup(retry)) return retry;
+    throw new LlmResponseError("DeepSeek did not produce an answer.");
   }
 
   throw new LlmResponseError("DeepSeek did not produce an answer.");
