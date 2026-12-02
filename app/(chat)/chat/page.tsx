@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AssistantAnswer } from "./AssistantAnswer";
 import { ArrowUp } from "@/app/icons";
 import { NO_CHATS, chatsSnapshot, deleteChat, saveChat, subscribeChats } from "@/lib/chat/history";
+import { PageLink } from "@/app/page-link";
 import {
   type DisplayMessage,
   isReplying,
@@ -71,9 +72,12 @@ function ChatView() {
   return (
     <div className={`chat-app${listOpen ? " list-open" : ""}`}>
       <aside className="chat-sidebar" aria-label="Saved chats">
-        <Link href="/" className="chat-brand">
+        <PageLink href="/" className="chat-brand">
           RU Advisor
-        </Link>
+        </PageLink>
+        <PageLink href="/" className="sidebar-plan-link">
+          ← Plan
+        </PageLink>
         <Link href="/ask" className="new-chat">
           + New chat
         </Link>
@@ -110,6 +114,9 @@ function ChatView() {
             <span />
           </button>
           <h1 className="chat-title">{title}</h1>
+          <PageLink href="/" className="header-plan-link">
+            Plan
+          </PageLink>
           <Link href="/ask" className="header-new-chat" aria-label="New chat">
             +
           </Link>
