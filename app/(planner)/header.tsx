@@ -1,13 +1,12 @@
 "use client"
 
-import Link from "next/link"
-
 import { useDark } from "@/atlas/hooks/use-dark"
+import { PageLink } from "@/app/page-link"
 
 export function PlannerHeader({ active }: { active: "plan" | "chat" }) {
   const { t } = useDark()
   const tab = (href: string, label: string, on: boolean) => (
-    <Link
+    <PageLink
       href={href}
       style={{
         padding: "8px 14px",
@@ -21,7 +20,7 @@ export function PlannerHeader({ active }: { active: "plan" | "chat" }) {
       }}
     >
       {label}
-    </Link>
+    </PageLink>
   )
   return (
     <header style={{ display: "flex", alignItems: "center", gap: 28, padding: "16px 24px", borderBottom: `1px solid ${t.border}` }}>

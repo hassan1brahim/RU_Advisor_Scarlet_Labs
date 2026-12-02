@@ -30,7 +30,22 @@ button { cursor: pointer; }
   border-radius: 54px;
   display: grid;
   place-items: center;
+  position: relative;
 }
+
+/* Way back to the Plan page from the chat pages. */
+.plan-link {
+  position: absolute;
+  top: 22px;
+  left: 28px;
+  padding: 8px 14px;
+  border: 1px solid rgba(204, 0, 51, .45);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+}
+.plan-link:hover { background: rgba(204, 0, 51, .14); }
 
 .hero {
   width: min(1010px, calc(100% - 48px));
@@ -278,6 +293,26 @@ h1 span {
   text-decoration: none;
 }
 .new-chat:hover { background: rgba(204, 0, 51, .14); }
+
+.sidebar-plan-link {
+  padding: 8px 12px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+.sidebar-plan-link:hover { color: var(--text); background: #1a1c21; }
+
+.header-plan-link {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border: 1px solid rgba(204, 0, 51, .45);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+}
+.header-plan-link:hover { background: rgba(204, 0, 51, .14); }
 
 .chat-list { flex: 1; min-height: 0; margin: 4px 0 0; padding: 0; overflow-y: auto; list-style: none; }
 .chat-list li { display: flex; align-items: center; border-radius: 10px; }

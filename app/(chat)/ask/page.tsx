@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUp } from "@/app/icons";
 import { NO_CHATS, chatsSnapshot, newChatId, saveChat, subscribeChats } from "@/lib/chat/history";
 import { markAutoSend } from "@/lib/chat/session";
+import { PageLink } from "@/app/page-link";
 
 /** Questions the current tools can answer well, shown as one-tap starters. */
 const STARTER_PROMPTS = [
@@ -39,6 +40,9 @@ export default function Home() {
 
   return (
     <main className="site-shell">
+      <PageLink href="/" className="plan-link">
+        ← Back to Plan
+      </PageLink>
       <section className="hero" id="top">
         <h1>Hello, <span>Rutgers</span></h1>
         <p className="tagline">Whatever you need for your degree, start here.</p>
