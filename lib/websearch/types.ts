@@ -1,5 +1,9 @@
-export type SourceFilter = "reddit" | "rutgers" | "any";
-export type SourceType = "reddit_community" | "rutgers_official" | "other_web";
+export type SourceFilter = "reddit" | "rutgers" | "ratings" | "both" | "any";
+export type SourceType =
+  | "reddit_community"
+  | "rutgers_official"
+  | "rmp_ratings"
+  | "other_web";
 export type WebSearchStatus =
   | "ok"
   | "no_results"

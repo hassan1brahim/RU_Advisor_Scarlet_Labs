@@ -12,8 +12,9 @@ export const webSearchToolDeclaration = {
       query: { type: "string", description: "What to search for." },
       source_filter: {
         type: "string",
-        enum: ["reddit", "rutgers", "any"],
-        description: "Limit to Reddit, rutgers.edu pages, or search anywhere.",
+        enum: ["reddit", "rutgers", "ratings", "both", "any"],
+        description:
+          "reddit = Reddit only, rutgers = rutgers.edu only, ratings = Rate My Professors, both = Reddit plus rutgers.edu, any = anywhere.",
       },
     },
     required: ["query"],
@@ -27,6 +28,7 @@ export const webSearchPromptInstruction = [
   "Do not write any URLs yourself. A list of sources from the search is added automatically after your answer.",
   "Rutgers has separate New Brunswick, Newark, and Camden programs with different course codes and requirements. Say which campus a result applies to, and ask which campus the student attends if it matters.",
   "Only describe what the search results actually say. Do not claim what Reddit or students say unless a returned result is from Reddit. If the results contain no student opinions, say so.",
+  "For a professor's ratings or teaching reviews, call web_search with source_filter ratings and only report ratings, scores, or comments that appear in the results. If none appear, say so. Ratings are individual student opinions, not official evaluations.",
 ].join(" ");
 
 export async function handleWebSearchTool(
