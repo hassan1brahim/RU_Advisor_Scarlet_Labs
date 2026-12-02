@@ -1,104 +1,90 @@
-# RU Advisor — Scarlet Labs
+# RU Advisor · Scarlet Labs
 
-RU Advisor is a source-grounded academic advising prototype for Rutgers students.
+RU Advisor is a source-grounded academic advising assistant for Rutgers students. It has two parts:
 
-## Conversational chat (client-held context)
+- **Plan** (`/`): paste your Degree Navigator audit and get a semester-by-semester plan with your degree requirements beside it, plus an "Ask RU Advisor" panel that knows your record.
+- **Chat** (`/ask`, `/chat`): ask anything about Rutgers courses, sections, degrees and policies. Answers come from tools, not model memory, and are fact-checked before you see them.
 
-As a Rutgers student using RUAdvisor, you can send messages and ask context-dependent
-follow-up questions without repeating yourself.
+## Plan page
 
-The Node.js/TypeScript backend invokes the chosen LLM provider and supports conversational
-context through **client-managed chat history**. Instead of storing messages in a database,
-the frontend maintains the conversation and includes previous user messages and assistant
-responses with each new request.
+The Plan page is **AtlasRU's planning tool, open-sourced into this project**. Its UI lives in `atlas/`, copied from AtlasRU with only the edges changed: API calls go to `/api/engine`, analytics are off, and the advisor is named RU Advisor.
 
-The backend uses that history to generate context-aware replies without user authentication,
-persistent server-side sessions, or database storage of conversations. PostgreSQL is not
-required for chat history; it continues to support Rutgers structured data (for example
-Schedule of Classes snapshots).
+1. Paste the whole Degree Navigator audit page. The parser reads completed, in-progress and transfer courses.
+2. Pick a major and, optionally, a minor.
+3. The page shows a requirements rail (progress per program and per requirement), semester columns with course cards, and the requirement each course fills.
 
-### Behavior
+There are no accounts. `/api/engine/*` forwards an allowlist of planner routes (transcript parse, completed courses, degree plan, graduation, courses) to AtlasRU's planning engine as a one-day guest student. The guest token sits in an httpOnly cookie, and the engine deletes the guest after a day. Anything off the allowlist returns 404.
 
-- **First message:** frontend sends `{ message }`; backend returns a nonempty `{ answer }`.
-- **Follow-ups:** frontend sends `{ message, messages }` with prior turns; the LLM sees that history and can answer in context.
-- **Independent conversations:** each request is processed only with the history in that
-  request—no shared server session—so separate chats do not mix.
-- **Context window:** at most the **most recent 40** prior turns are sent/used
-  (`MAX_HISTORY_MESSAGES`). Longer threads keep working; older turns are dropped from the
-  prompt, not from the on-screen transcript.
-- **Validation / errors:** malformed bodies, invalid message shapes, oversize single messages,
-  and LLM failures return appropriate HTTP errors without crashing or exposing credentials.
+"Ask RU Advisor" on the Plan page uses this project's own agent (`/api/engine/advisor/chat/stream`). Before answering, it reads the student's completed courses, declared programs, open requirements and planned courses from the engine, so a question like "What should I take next semester?" is answered against the real record.
 
-### Tasks covered
+## Chat
 
-| Item | Description |
+The agent is a single tool-calling loop (`lib/llm/`) over these tools (`lib/tools/registry.ts`):
+
+| Tool | Source |
 |---|---|
-| T1-4 | `POST /api/chat` — validate input, return LLM response, handle provider failures |
-| T1-5 | Accept/validate client conversation history; bound context length (last 40 turns) |
-| LLM provider | Ollama (default, local) or Gemini; credentials stay server-side |
-| Tests | `npm test` — history validation and mocked chat scenarios |
+| `search_courses` | Rutgers Schedule of Classes snapshot in Postgres: sections, index numbers, open status, instructors, campus, meeting times |
+| `search_degrees`, `get_degree`, `degrees_for_course` | Degree Navigator requirements through the AtlasRU public API |
+| `search_rutgers_sites`, `read_rutgers_page` | Public `*.rutgers.edu` pages only (every redirect is re-checked) |
+| `web_search` | Tavily, filtered to Reddit, rutgers.edu or Rate My Professors. Results are treated as untrusted and always cited |
+
+Guardrails:
+- **Fact check** (`lib/truth/`): code, not a model, checks every course code, term offering, credit count, section index and prerequisite claim in an answer against the Schedule of Classes. A failed check goes back to the model with the exact problems, up to 3 tries, and an answer that never passes is not shown. Answers that used web search skip the check and show their sources instead.
+- **Tool budget**: up to 8 tool rounds per question. On the last round the model is told its tools are gone and answers from what it has. Tool-call markup is never shown to the student.
+- **Rate limits** (`lib/guard/`): per visitor per 10 minutes, and a sliding global cap.
+
+Chat history stays in the browser. Saved chats live in `localStorage` (up to 30), and each request sends its own prior turns (the last 40 are used). The server stores no conversations and needs no login.
 
 ## Run locally
 
 ```bash
 npm install
+cp .env.example .env.local   # then fill in the values below
 npm run dev
 ```
 
-Open the local URL printed by Next.js. The home prompt (`/`) starts a chat and navigates to
-`/chat`. Conversation history is kept in a **tab-only in-memory stash** (not Postgres, and not
-`localStorage` / `sessionStorage`). Browser Back to home keeps that stash so Forward can restore
-`/chat`; typing a new message on home clears the stash and starts a fresh session. Refresh or
-closing the tab discards the conversation.
+| Variable | What it does |
+|---|---|
+| `LLM_PROVIDER` | `ollama` (default), `gemini` or `deepseek` |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Local model, e.g. `ollama pull hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | When `LLM_PROVIDER=gemini` |
+| `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` | When `LLM_PROVIDER=deepseek` (production uses `deepseek-v4-flash`) |
+| `ATLASRU_API_KEY`, `ATLASRU_API_URL` | Degree Navigator data and the Plan page's planning engine |
+| `DATABASE_URL` | Postgres for Schedule of Classes snapshots |
+| `IMPORT_SECRET` | Required in production for `POST /api/soc/import` |
+| `TAVILY_API_KEY` | Web and Rutgers site search. `WEB_SEARCH_TOOL_ENABLED=false` or `RUTGERS_WEB_TOOLS_ENABLED=false` turns them off |
+| `CHAT_LIMIT_PER_IP`, `CHAT_GLOBAL_LIMIT`, `CHAT_GLOBAL_WINDOW_HOURS` | Chat rate limits |
 
-### LLM (local Ollama by default)
-
-```bash
-ollama pull hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M
-```
-
-Copy `.env.example` values into `.env` / `.env.local`. Set `LLM_PROVIDER=ollama` (default),
-`OLLAMA_BASE_URL`, and `OLLAMA_MODEL`. **Restart `npm run dev` after changing env**—Next.js
-reads env at process start. If the UI says `GEMINI_API_KEY is not configured`, the server is on
-the Gemini path; set `LLM_PROVIDER=ollama`, restart, and keep Ollama running.
-
-To use Gemini: `LLM_PROVIDER=gemini` and `GEMINI_API_KEY`. Cloud hosts cannot reach a laptop
-Ollama instance—use Gemini (or hosted Ollama) in production.
+Every key stays server-side; never prefix one with `NEXT_PUBLIC_`. Restart `npm run dev` after changing env. A hosted deploy can't reach a laptop's Ollama, so production uses DeepSeek.
 
 ```bash
-npm test
+npm test      # vitest
+npm run lint
 ```
 
-### API
+## API
 
-- `POST /api/chat` — body `{ "message": "...", "messages"?: [{ "role": "user"|"assistant", "content": "..." }] }`, response `{ "answer" }`. Prior turns come from the client; the server does not persist chat history. If more than 40 prior turns are supplied, only the last 40 are used.
-- `GET /api/atlas/degrees?q=computer%20science`
-- `GET /api/atlas/degrees/{id}`
-- `GET /api/atlas/degrees/for-course?code=198:111`
-
-Set `DATABASE_URL` when using Schedule of Classes import/query routes. AtlasRU and Gemini keys
-stay server-side.
+| Route | What it does |
+|---|---|
+| `POST /api/chat` | `{ "message": "...", "messages"?: [{ "role": "user" \| "assistant", "content": "..." }] }` → `{ "answer", "steps" }` |
+| `/api/engine/*` | Plan page routes, forwarded to the planning engine as the visitor's guest student |
+| `POST /api/engine/advisor/chat/stream` | The Plan page's "Ask RU Advisor" panel (server-sent events) |
+| `GET /api/atlas/degrees?q=computer%20science` | Search Degree Navigator programs |
+| `GET /api/atlas/degrees/{id}` | One program's requirements |
+| `GET /api/atlas/degrees/for-course?code=198:111` | Requirements a course counts toward |
+| `POST /api/soc/import` | Snapshot a Schedule of Classes term into Postgres (`x-import-secret` header) |
+| `GET /api/soc/courses` | Read the stored snapshot |
 
 ```bash
 curl -X POST http://localhost:3000/api/chat \
   -H "Content-Type: application/json" \
-  -d "{\"message\":\"What is RUAdvisor?\"}"
+  -d '{"message":"Which sections of 01:198:211 are open?"}'
 ```
 
-```bash
-curl -X POST http://localhost:3000/api/chat \
-  -H "Content-Type: application/json" \
-  -d "{\"message\":\"Tell me more\",\"messages\":[{\"role\":\"user\",\"content\":\"What is RUAdvisor?\"},{\"role\":\"assistant\",\"content\":\"...\"}]}"
-```
+More detail: `docs/atlasru-integration.md` (Degree Navigator routes) and `docs/schedule-of-classes.md` (SOC import).
 
-See `docs/atlasru-integration.md` for Degree Navigator routes.
+## Data notes
 
-## Scope notes
-
-Hassan's Sprint 1 API items (AtlasRU / SOC foundations) remain in this checkout. Image uploads,
-voice input, and frontend tool selectors are out of scope here. Tool orchestration and deeper
-frontend integration build on this chat API.
-
-For live sections, meeting times, and open/closed status, Schedule of Classes data must come from
-Rutgers' SOC source rather than treating AtlasRU's term-agnostic catalog history as live schedule
-data.
+- Live sections, meeting times and open/closed status come from Rutgers' Schedule of Classes, never from AtlasRU's term-agnostic catalog history.
+- The default term follows the registration calendar: from November it is next Spring; from April it is Fall.
+- New Brunswick is assumed unless the student names Newark or Camden.
