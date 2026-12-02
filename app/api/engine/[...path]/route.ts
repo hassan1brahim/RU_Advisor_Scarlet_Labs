@@ -3,21 +3,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { allowedPath } from "@/lib/engine/allowlist";
 import { GUEST_COOKIE, createGuest, engineBase, type GuestSession } from "@/lib/engine/guest";
-
-// The planning engine's signed-in routes, reached with a one-day guest student.
-const ALLOWED = [
-  /^auth\/(me|profile)$/,
-  /^completed-courses(\/.*)?$/,
-  /^transfer-credits(\/.*)?$/,
-  /^transcript\/parse$/,
-  /^degree-plan(\/.*)?$/,
-  /^graduation\/.+$/,
-  /^courses(\/.*)?$/,
-  /^terms$/,
-  /^graph\/.+$/,
-  /^calendars(\/active)?$/,
-];
 
 async function forward(req: NextRequest, path: string, token: string, body: ArrayBuffer | null) {
   const headers: Record<string, string> = { cookie: `session=${token}` };
@@ -35,8 +22,8 @@ async function forward(req: NextRequest, path: string, token: string, body: Arra
 }
 
 async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
-  const path = (await ctx.params).path.join("/");
-  if (!ALLOWED.some((re) => re.test(path))) {
+  const path = allowedPath((await ctx.params).path);
+  if (!path) {
     return NextResponse.json({ error: "Not available here." }, { status: 404 });
   }
 
