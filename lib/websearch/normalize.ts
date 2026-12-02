@@ -12,6 +12,12 @@ const STOPWORDS = new Set([
   "rutgers",
 ]);
 
+// Words that describe the request, not the professor's name.
+const RATING_WORDS = new Set([
+  "professor", "prof", "ratings", "rating", "rate", "reviews", "review",
+  "teacher", "instructor", "students", "student", "say", "think",
+]);
+
 const ENTITIES: Record<string, string> = {
   "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ",
 };
@@ -95,6 +101,13 @@ export function queryTerms(query: string): string[] {
 
 export function isRelevant(item: WebResult, terms: string[]): boolean {
   if (terms.length === 0) return true;
+  if (item.sourceType === "rmp_ratings") {
+    // A professor page must be a Rutgers page and match every name word in its title,
+    // so a different person or a different school is never reported as a match.
+    const title = item.title.toLowerCase();
+    const nameTerms = terms.filter((t) => !RATING_WORDS.has(t));
+    return title.includes("rutgers") && nameTerms.every((t) => title.includes(t));
+  }
   const text = `${item.title} ${item.excerpt}`.toLowerCase();
   return terms.some((t) => text.includes(t));
 }

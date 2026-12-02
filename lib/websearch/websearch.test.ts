@@ -167,7 +167,7 @@ test("ratings and both filters send the right domains; RMP labeled as student op
   mockFetch(200, {
     results: [
       {
-        title: "Prof Smith - Rate My Professors",
+        title: "Smith at Rutgers - State University of New Jersey | Rate My Professors",
         url: "https://www.ratemyprofessors.com/professor/123",
         content: "Smith: quality 4.2 from 30 ratings",
       },
@@ -179,6 +179,26 @@ test("ratings and both filters send the right domains; RMP labeled as student op
   expect(r.results[0].caveat).toMatch(/not official/i);
   await webSearch("housing", "both");
   expect(calls[1].body.include_domains).toEqual(["reddit.com", "rutgers.edu"]);
+});
+
+test("RMP results for a different person or school are dropped", async () => {
+  mockFetch(200, {
+    results: [
+      {
+        title: "Ana Laguna at Rutgers - State University of New Jersey | Rate My Professors",
+        url: "https://www.ratemyprofessors.com/professor/1",
+        content: "Languages professor, based on 19 ratings.",
+      },
+      {
+        title: "Adrian Centeno at California State University Long Beach | Rate My Professors",
+        url: "https://www.ratemyprofessors.com/professor/2",
+        content: "Theater professor, based on 2 ratings.",
+      },
+    ],
+  });
+  const r = await webSearch("professor ana Centeno", "ratings");
+  expect(r.status).toBe("no_results");
+  expect(r.results).toEqual([]);
 });
 
 // Blank Reddit posts
