@@ -1,10 +1,29 @@
 "use client"
 
+import { useEffect, useState } from "react"
+
 import { useDark } from "@/atlas/hooks/use-dark"
 import { PageLink } from "@/app/page-link"
 
-export function PlannerHeader({ active }: { active: "plan" | "chat" }) {
+export function PlannerHeader({ active, canStartOver = false }: { active: "plan" | "chat"; canStartOver?: boolean }) {
   const { t } = useDark()
+  // First click asks, second click clears; the ask times out after a few seconds.
+  const [confirming, setConfirming] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  useEffect(() => {
+    if (!confirming) return
+    const id = setTimeout(() => setConfirming(false), 6000)
+    return () => clearTimeout(id)
+  }, [confirming])
+
+  async function startOver() {
+    if (!confirming) return setConfirming(true)
+    setClearing(true)
+    await fetch("/api/guest/reset", { method: "POST" }).catch(() => {})
+    // Full reload so no cached plan survives.
+    window.location.reload()
+  }
+
   const tab = (href: string, label: string, on: boolean) => (
     <PageLink
       href={href}
@@ -32,6 +51,26 @@ export function PlannerHeader({ active }: { active: "plan" | "chat" }) {
         {tab("/", "Plan", active === "plan")}
         {tab("/ask", "Chat", active === "chat")}
       </nav>
+      {canStartOver && (
+        <button
+          type="button"
+          onClick={startOver}
+          disabled={clearing}
+          style={{
+            marginLeft: "auto",
+            padding: "8px 14px",
+            borderRadius: 999,
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: clearing ? "default" : "pointer",
+            color: confirming ? "#fff" : t.textSec,
+            background: confirming ? t.accent : "transparent",
+            border: `1px solid ${confirming ? t.accent : t.border}`,
+          }}
+        >
+          {clearing ? "Clearing..." : confirming ? "Click again to clear your plan" : "Start over"}
+        </button>
+      )}
     </header>
   )
 }

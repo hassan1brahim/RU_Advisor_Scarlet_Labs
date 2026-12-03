@@ -15,7 +15,7 @@ export default function PlannerPage() {
 
   return (
     <div style={{ minHeight: "100vh", background: t.bg }}>
-      <PlannerHeader active="plan" />
+      <PlannerHeader active="plan" canStartOver={ready} />
       {isPending || (session && completedPending) ? null : ready ? (
         <div style={{ padding: "0 24px 40px" }}>
           <PlanTab />
