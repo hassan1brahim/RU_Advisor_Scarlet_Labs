@@ -5,6 +5,12 @@ RU Advisor is a source-grounded academic advising assistant for Rutgers students
 - **Plan** (`/`): paste your Degree Navigator audit and get a semester-by-semester plan with your degree requirements beside it, plus an "Ask RU Advisor" panel that knows your record.
 - **Chat** (`/ask`, `/chat`): ask anything about Rutgers courses, sections, degrees and policies. Answers come from tools, not model memory, and are fact-checked before you see them.
 
+**Presentation:** [Scarlet Labs showcase slides](https://docs.google.com/presentation/d/11oZPghV5RqEGfQn0B1r-NPXl5VGwj8FuxHzdOuSBSIs/edit?usp=sharing)
+
+![Plan page: requirements progress beside semester columns built from a pasted Degree Navigator audit](docs/screenshots/plan-page.jpg)
+
+![Chat home with starter questions](docs/screenshots/chat.jpg)
+
 ## Plan page
 
 The Plan page is **AtlasRU's planning tool, open-sourced into this project**. Its UI lives in `atlas/`, copied from AtlasRU with only the edges changed: API calls go to `/api/engine`, analytics are off, and the advisor is named RU Advisor.
