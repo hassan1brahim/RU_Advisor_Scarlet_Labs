@@ -13,7 +13,7 @@ RU Advisor is a source-grounded academic advising assistant for Rutgers students
 
 ## Plan page
 
-The Plan page is **[AtlasRU](https://atlasru.com)'s planning tool, open-sourced into this project**. Its UI lives in `atlas/`, copied from AtlasRU with only the edges changed: API calls go to `/api/engine`, analytics are off, and the advisor is named RU Advisor.
+The Plan page is **[AtlasRU](https://atlasru.com)'s planning tool, open-sourced into this project**. AtlasRU is a Rutgers course planner and advisor built by team member [Hassan Ibrahim](https://github.com/hassan1brahim), used by Rutgers students since 2026. Its UI lives in `atlas/`, copied from AtlasRU with only the edges changed: API calls go to `/api/engine`, analytics are off, and the advisor is named RU Advisor.
 
 1. Paste the whole Degree Navigator audit page. The parser reads completed, in-progress and transfer courses.
 2. Pick a major and, optionally, a minor.
