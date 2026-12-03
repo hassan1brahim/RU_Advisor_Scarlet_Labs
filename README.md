@@ -13,13 +13,13 @@ RU Advisor is a source-grounded academic advising assistant for Rutgers students
 
 ## Plan page
 
-The Plan page is **AtlasRU's planning tool, open-sourced into this project**. Its UI lives in `atlas/`, copied from AtlasRU with only the edges changed: API calls go to `/api/engine`, analytics are off, and the advisor is named RU Advisor.
+The Plan page is **[AtlasRU](https://atlasru.com)'s planning tool, open-sourced into this project**. AtlasRU is a Rutgers course planner and advisor built by team member [Hassan Ibrahim](https://github.com/hassan1brahim), used by Rutgers students since 2026. Its UI lives in `atlas/`, copied from AtlasRU with only the edges changed: API calls go to `/api/engine`, analytics are off, and the advisor is named RU Advisor.
 
 1. Paste the whole Degree Navigator audit page. The parser reads completed, in-progress and transfer courses.
 2. Pick a major and, optionally, a minor.
 3. The page shows a requirements rail (progress per program and per requirement), semester columns with course cards, and the requirement each course fills.
 
-There are no accounts. `/api/engine/*` forwards an allowlist of planner routes (transcript parse, completed courses, degree plan, graduation, courses) to AtlasRU's planning engine as a one-day guest student. The guest token sits in an httpOnly cookie, and the engine deletes the guest after a day. Anything off the allowlist returns 404.
+There are no accounts. `/api/engine/*` forwards an allowlist of planner routes (transcript parse, completed courses, degree plan, graduation, courses) to [AtlasRU](https://atlasru.com)'s planning engine as a one-day guest student. The guest token sits in an httpOnly cookie, and the engine deletes the guest after a day. Anything off the allowlist returns 404.
 
 "Ask RU Advisor" on the Plan page uses this project's own agent (`/api/engine/advisor/chat/stream`). Before answering, it reads the student's completed courses, declared programs, open requirements and planned courses from the engine, so a question like "What should I take next semester?" is answered against the real record.
 
@@ -30,7 +30,7 @@ The agent is a single tool-calling loop (`lib/llm/`) over these tools (`lib/tool
 | Tool | Source |
 |---|---|
 | `search_courses` | Rutgers Schedule of Classes snapshot in Postgres: sections, index numbers, open status, instructors, campus, meeting times |
-| `search_degrees`, `get_degree`, `degrees_for_course` | Degree Navigator requirements through the AtlasRU public API |
+| `search_degrees`, `get_degree`, `degrees_for_course` | Degree Navigator requirements through the [AtlasRU](https://atlasru.com) public API |
 | `search_rutgers_sites`, `read_rutgers_page` | Public `*.rutgers.edu` pages only (every redirect is re-checked) |
 | `web_search` | Tavily, filtered to Reddit, rutgers.edu or Rate My Professors. Results are treated as untrusted and always cited |
 
