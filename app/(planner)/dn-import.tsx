@@ -9,9 +9,11 @@ import {
   useBulkAddCompleted,
   useGraduationDegrees,
   useParseTranscript,
+  useReplaceDegreePlan,
   useUpdateProfile,
 } from "@/atlas/lib/api"
 import type { GraduationDegree, TranscriptParseResponse } from "@/atlas/types-pkg"
+import { registeredFutureCourses } from "@/lib/planner/registered"
 
 const MAX_MATCHES = 8
 
@@ -93,6 +95,7 @@ export function DnImport() {
   const bulk = useBulkAddCompleted()
   const profile = useUpdateProfile()
   const addDegree = useAddUserDegree()
+  const replacePlan = useReplaceDegreePlan()
   const { data: degrees = [] } = useGraduationDegrees()
 
   function readPaste() {
@@ -140,6 +143,9 @@ export function DnImport() {
       })
       await profile.mutateAsync({ major: major.id, homeCampus: "NB", onboardingDismissed: true })
       if (minor) await addDegree.mutateAsync({ degreeId: minor.id, kind: "minor" })
+      // Courses already registered for a term that hasn't started go on the board as planned.
+      const registered = registeredFutureCourses(parsed.courses)
+      if (registered.length) await replacePlan.mutateAsync(registered)
     } catch {
       setError("Couldn't build your plan. Try again in a moment.")
     } finally {
