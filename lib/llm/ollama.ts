@@ -2,30 +2,29 @@ import "server-only";
 
 import type { ChatMessage } from "@/lib/chat/repository";
 import { LlmConfigError, LlmResponseError } from "@/lib/llm/errors";
+import { parseArgs, runToolLoop, type ChatBackend, type ModelTurn } from "@/lib/llm/loop";
 import { systemInstruction } from "@/lib/llm/prompt";
 import { toolDeclarations, type ToolRun } from "@/lib/tools/registry";
 
 const DEFAULT_BASE_URL = "http://127.0.0.1:11434";
 const DEFAULT_MODEL = "hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M";
 const REQUEST_TIMEOUT_MS = 300_000;
+// Fewer rounds than hosted models: tool output has to fit a local model's 8k context.
 const MAX_TOOL_ROUNDS = 4;
 
 interface OllamaToolCall {
   function: { name: string; arguments?: Record<string, unknown> | string };
 }
 
-interface OllamaChatMessage {
+interface OllamaMessage {
   role: "system" | "user" | "assistant" | "tool";
   content: string;
   tool_calls?: OllamaToolCall[];
   tool_name?: string;
 }
 
-interface OllamaChatResponse {
-  message?: {
-    content?: string;
-    tool_calls?: OllamaToolCall[];
-  };
+interface OllamaResponse {
+  message?: { content?: string; tool_calls?: OllamaToolCall[] };
   error?: string;
 }
 
@@ -37,63 +36,22 @@ function modelName(): string {
   return process.env.OLLAMA_MODEL?.trim() || DEFAULT_MODEL;
 }
 
-function toOllamaMessages(
-  history: ChatMessage[],
-  latestUserMessage: string,
-): OllamaChatMessage[] {
-  const webSearch = toolDeclarations().some((d) => d.name === "web_search");
-  const messages: OllamaChatMessage[] = [
-    { role: "system", content: systemInstruction(webSearch) },
-  ];
-
-  for (const message of history) {
-    messages.push({
-      role: message.role === "assistant" ? "assistant" : "user",
-      content: message.content,
-    });
-  }
-
-  messages.push({ role: "user", content: latestUserMessage });
-  return messages;
-}
-
-function parseToolArgs(raw: Record<string, unknown> | string | undefined): Record<string, unknown> {
-  if (!raw) return {};
-  if (typeof raw !== "string") return raw;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
 /** Remove Qwen-style thinking blocks if the model still emits them. */
-export function stripThinking(text: string): string {
+function stripThinking(text: string): string {
   let cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, "");
 
   // Some Qwen builds omit the opening tag and only emit a closing marker.
   const closeTag = "</think>";
   const closeIdx = cleaned.toLowerCase().lastIndexOf(closeTag);
-  if (closeIdx !== -1) {
-    cleaned = cleaned.slice(closeIdx + closeTag.length);
-  }
+  if (closeIdx !== -1) cleaned = cleaned.slice(closeIdx + closeTag.length);
 
-  return cleaned
-    .replace(/^\s*Thinking\.[\s\S]*?\.\.\.done thinking\.\s*/i, "")
-    .trim();
+  return cleaned.replace(/^\s*Thinking\.[\s\S]*?\.\.\.done thinking\.\s*/i, "").trim();
 }
 
-/** One request to Ollama's /api/chat, with the existing timeout and error mapping. */
-async function requestOllama(
-  messages: OllamaChatMessage[],
-  allowTools: boolean,
-): Promise<OllamaChatResponse["message"]> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
+async function requestOllama(messages: OllamaMessage[], allowTools: boolean): Promise<OllamaResponse["message"]> {
+  let response: Response;
   try {
-    const response = await fetch(`${baseUrl()}/api/chat`, {
+    response = await fetch(`${baseUrl()}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -102,55 +60,32 @@ async function requestOllama(
         stream: false,
         think: false,
         keep_alive: "30m",
-        options: {num_ctx:8192},
+        options: { num_ctx: 8192 },
         ...(allowTools && {
           tools: toolDeclarations().map((d) => ({ type: "function", function: d })),
         }),
       }),
-      signal: controller.signal,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       cache: "no-store",
     });
-
-    const raw = await response.text();
-    let data: OllamaChatResponse = {};
-    if (raw) {
-      try {
-        data = JSON.parse(raw) as OllamaChatResponse;
-      } catch {
-        throw new LlmResponseError("Ollama returned a non-JSON response.");
-      }
-    }
-
-    if (!response.ok) {
-      const detail = data.error || raw || response.statusText;
-      throw new LlmResponseError(`Ollama request failed: ${detail}`);
-    }
-
-    return data.message;
   } catch (error: unknown) {
-    if (error instanceof LlmConfigError || error instanceof LlmResponseError) {
-      throw error;
-    }
-
-    if (error instanceof Error && error.name === "AbortError") {
+    if (error instanceof Error && error.name === "TimeoutError") {
       throw new LlmResponseError("Ollama request timed out.");
     }
-
-    const message = error instanceof Error ? error.message : "";
-    if (
-      message.includes("ECONNREFUSED") ||
-      message.includes("fetch failed") ||
-      message.includes("ENOTFOUND")
-    ) {
-      throw new LlmConfigError(
-        "Ollama is not reachable. Start Ollama and ensure OLLAMA_BASE_URL is correct.",
-      );
-    }
-
-    throw error;
-  } finally {
-    clearTimeout(timeout);
+    throw new LlmConfigError("Ollama is not reachable. Start Ollama and check OLLAMA_BASE_URL.");
   }
+
+  const raw = await response.text();
+  let data: OllamaResponse = {};
+  try {
+    data = raw ? (JSON.parse(raw) as OllamaResponse) : {};
+  } catch {
+    throw new LlmResponseError("Ollama returned a non-JSON response.");
+  }
+  if (!response.ok) {
+    throw new LlmResponseError(`Ollama request failed: ${data.error || raw || response.statusText}`);
+  }
+  return data.message;
 }
 
 export async function generateOllamaChatReply(
@@ -158,35 +93,35 @@ export async function generateOllamaChatReply(
   latestUserMessage: string,
   run: ToolRun,
 ): Promise<string> {
-  const messages = toOllamaMessages(history, latestUserMessage);
+  const webSearch = toolDeclarations().some((d) => d.name === "web_search");
+  const messages: OllamaMessage[] = [
+    { role: "system", content: systemInstruction(webSearch) },
+    ...history.map((m) => ({ role: m.role, content: m.content })),
+    { role: "user", content: latestUserMessage },
+  ];
+  let rawCalls: OllamaToolCall[] = [];
 
-  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-    // On the last round tools are withheld so the model must answer in text.
-    const allowTools = round < MAX_TOOL_ROUNDS;
-    const message = await requestOllama(messages, allowTools);
+  const backend: ChatBackend = {
+    name: "Ollama",
+    maxRounds: MAX_TOOL_ROUNDS,
+    async send(allowTools): Promise<ModelTurn> {
+      const message = await requestOllama(messages, allowTools);
+      rawCalls = message?.tool_calls ?? [];
+      return {
+        text: stripThinking(message?.content ?? ""),
+        calls: rawCalls.map((c) => ({ name: c.function.name, args: parseArgs(c.function.arguments) })),
+      };
+    },
+    addToolResults(turn, outputs) {
+      messages.push({ role: "assistant", content: turn.text, tool_calls: rawCalls });
+      turn.calls.forEach((call, i) =>
+        messages.push({ role: "tool", tool_name: call.name, content: JSON.stringify(outputs[i]) }),
+      );
+    },
+    addUserMessage(text) {
+      messages.push({ role: "user", content: text });
+    },
+  };
 
-    const calls = message?.tool_calls;
-    if (allowTools && calls && calls.length > 0) {
-      messages.push({
-        role: "assistant",
-        content: message?.content ?? "",
-        tool_calls: calls,
-      });
-
-      for (const call of calls) {
-        const name = call.function.name;
-        const output = await run.call(name, parseToolArgs(call.function.arguments));
-        messages.push({ role: "tool", tool_name: name, content: JSON.stringify(output) });
-      }
-      continue;
-    }
-
-    const text = stripThinking(message?.content ?? "");
-    if (!text) {
-      throw new LlmResponseError("Ollama returned an empty response.");
-    }
-    return text;
-  }
-
-  throw new LlmResponseError("Ollama did not produce an answer.");
+  return runToolLoop(backend, run);
 }
