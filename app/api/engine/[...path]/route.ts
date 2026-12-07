@@ -5,6 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { allowedPath } from "@/lib/engine/allowlist";
 import { GUEST_COOKIE, createGuest, engineBase, type GuestSession } from "@/lib/engine/guest";
+import { takeGuestSlot, visitorKey } from "@/lib/guard/rateLimit";
 
 async function forward(req: NextRequest, path: string, token: string, body: ArrayBuffer | null) {
   const headers: Record<string, string> = { cookie: `session=${token}` };
@@ -21,6 +22,11 @@ async function forward(req: NextRequest, path: string, token: string, body: Arra
   });
 }
 
+/** A new guest for this visitor, or null when they've made too many lately or the engine refused. */
+async function newGuest(req: NextRequest): Promise<GuestSession | null> {
+  return takeGuestSlot(visitorKey(req)).ok ? createGuest() : null;
+}
+
 async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const path = allowedPath((await ctx.params).path);
   if (!path) {
@@ -33,14 +39,14 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   const body = req.method === "GET" || req.method === "HEAD" ? null : await req.arrayBuffer();
 
   if (!token) {
-    fresh = await createGuest();
+    fresh = await newGuest(req);
     if (!fresh) return NextResponse.json({ error: "Planner is unavailable right now." }, { status: 503 });
     token = fresh.token;
   }
   let upstream = await forward(req, path, token, body);
   // An expired guest (purged after a day) gets replaced once.
   if (upstream.status === 401 && !fresh) {
-    fresh = await createGuest();
+    fresh = await newGuest(req);
     if (fresh) upstream = await forward(req, path, fresh.token, body);
   }
 
