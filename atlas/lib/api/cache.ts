@@ -1,8 +1,7 @@
 // Cache helpers shared by the modules that mutate calendars.
 //
-// INTERNAL to lib/api/: deliberately not re-exported from ./index. They were
-// file-private in the 2,796-line original and reaching them from a component
-// would let a feature invalidate query keys behind the hooks' backs.
+// Internal to lib/api/ and not re-exported from ./index, so components can't
+// invalidate query keys behind the hooks' backs.
 
 import type { useQueryClient } from "@tanstack/react-query"
 import type { Calendar, CalendarSummary } from "../types"

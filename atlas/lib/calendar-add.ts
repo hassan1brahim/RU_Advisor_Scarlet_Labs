@@ -1,7 +1,7 @@
 import type { Calendar, CalendarSummary, Term } from "@/atlas/lib/types"
 import { termLabel } from "@/atlas/lib/terms"
 
-export interface CalendarTerm {
+interface CalendarTerm {
   year: string
   term: Term
   campus: string

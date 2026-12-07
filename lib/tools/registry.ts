@@ -35,7 +35,7 @@ const MAX_WEB_EXCERPT = 200;
 const MAX_RUTGERS_RESULTS = 5;
 const MAX_RUTGERS_EXCERPT = 300;
 
-export interface ToolDeclaration {
+interface ToolDeclaration {
   name: string;
   description: string;
   parameters: Record<string, unknown>;

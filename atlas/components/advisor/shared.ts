@@ -26,7 +26,7 @@ export type AgentStep = {
 }
 
 /**
- * The deterministic verifier's verdict on one final answer (#632).
+ * The deterministic verifier's verdict on one final answer.
  *
  * Reported to analytics so the "under 3% refusal rate" release gate is readable
  * without a database query. `skipped` means the answer had nothing checkable in
@@ -37,7 +37,7 @@ export type AgentStep = {
  *
  * Absent on a pause, which is not a final answer.
  */
-export type VerificationRecord = {
+type VerificationRecord = {
   outcome:
     | "skipped"
     | "clean"
@@ -106,7 +106,7 @@ export type AdvisorRoadmap = {
 }
 
 /**
- * A per-course finding the verifier attached to this answer (#575/#740).
+ * A per-course finding the verifier attached to this answer.
  *
  * `annotate` is the severity that reaches a student with the answer intact:
  * the course card still renders, with the uncertainty stated beside it. A
@@ -205,7 +205,7 @@ const PROGRESS_NARRATION_RE =
   /^\s*(?:(?:first|next|now|also)[,:-]?\s*)?(?:let me|i(?:['’]ll| will|['’]m going to| am going to)|i need to)\s+(?:also\s+|now\s+)?(?:check|look|pull|fetch|find|search|figure out|build|review|verify|inspect|compare|audit|see|gather|confirm)\b/i
 
 /**
- * Strips em-dashes from the streamed answer (#935), so the live text matches
+ * Strips em-dashes from the streamed answer, so the live text matches
  * the final bubble. Must stay in parity with server/src/advisor/answer-style.ts.
  */
 export function noDashes(text: string): string {
@@ -276,7 +276,7 @@ export function describePendingWrite(p: Extract<PendingAction, { kind: "confirm"
 /** Where the chat is open. `plan` lets Atlas edit the Plan board. */
 export type ChatSurface = "advisor" | "plan"
 
-export type StreamBody =
+type StreamBody =
   | { message: string; history: ChatTurn[]; image?: string; conversationId?: number | null; draftId?: number; surface?: ChatSurface }
   | { resume: { resumeToken: string; confirm: boolean }; conversationId?: number | null; draftId?: number }
   | { resume: { resumeToken: string; answer: string }; conversationId?: number | null; draftId?: number }
@@ -537,7 +537,7 @@ export async function streamAdvisor(
         duration_bucket: durationBucket(Date.now() - startedAt),
           failure_stage: failure.advisorFailureStage,
         expected: expectedHttp,
-        // 401 and 429 are both "expected" but opposite situations (#706 F-9).
+        // 401 and 429 are both "expected" but opposite situations.
         status: failure.responseStatus || undefined,
           received_bytes: failure.receivedBytes,
           attempt_count: attempt,

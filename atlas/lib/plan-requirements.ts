@@ -6,7 +6,7 @@ import type {
   PlannedCourseInput,
 } from "@/atlas/lib/api"
 
-export type RequirementProgress = {
+type RequirementProgress = {
   required: number
   projected: number
   percent: number
@@ -111,7 +111,7 @@ export function overallProgressPercent(
   }
 }
 
-export function requirementProgress(
+function requirementProgress(
   subs: DegreePlanSubRequirement[],
 ): RequirementProgress {
   const progress = subs.map(subRequirementProgress)

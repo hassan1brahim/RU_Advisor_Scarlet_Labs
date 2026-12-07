@@ -1,7 +1,7 @@
 import type { DisplayMessage } from "@/lib/chat/session";
 
 /** One saved conversation, kept in the browser's localStorage. */
-export interface SavedChat {
+interface SavedChat {
   id: string;
   title: string;
   updatedAt: number;

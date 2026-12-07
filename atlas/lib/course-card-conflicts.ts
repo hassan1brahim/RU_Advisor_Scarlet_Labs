@@ -1,6 +1,5 @@
 /**
  * Conflict wording for a course card's sections.
- * Moved verbatim out of course-card.tsx (#813).
  */
 import { mins, type InterCampusGapWarning, type SchedSection } from "@/atlas/components/schedule/grid"
 import { fmtTime, formatMeetingDay } from "@/atlas/lib/meeting-format"

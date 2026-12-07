@@ -1,7 +1,6 @@
-// The multi-semester degree plan and its recommendations.
+// The multi-semester degree plan.
 //
-// Split out of the 2,796-line lib/api.ts (#645). Re-exported from ./index,
-// so no import path outside this directory changes.
+// Re-exported from ./index.
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import type { Term } from "../types"
@@ -105,44 +104,6 @@ export interface DegreePlan {
   requirements: DegreePlanProgramRequirements[]
 }
 
-export interface DegreePlanRecommendation {
-  code: string
-  subject: string
-  number: string
-  title: string | null
-  credits: number
-  score: number
-  reasons: string[]
-  requirement_titles: string[]
-  program_ids: string[]
-  unlocks: string[]
-  offering: {
-    observations: number
-    target_term_observations: number
-    note: string | null
-  }
-}
-
-export interface DegreePlanRecommendations {
-  target: { year: string; term: Term }
-  plan: DegreePlanCourse[]
-  requirements: DegreePlanProgramRequirements[]
-  recommendations: DegreePlanRecommendation[]
-  projection: {
-    max_per_term: number
-    committed_terms: { year: string; term: Term; courses: string[] }[]
-    terms: {
-      year: number
-      term: Term
-      courses: { code: string; title: string | null; credits: number }[]
-      term_credits: number
-    }[]
-    unplaceable: { code: string; reason: string }[]
-    warnings: string[]
-    graduates: { year: number; term: Term } | null
-  }
-}
-
 export function useDegreePlan(enabled = true) {
   const { data: user } = useSession(enabled)
   return useQuery<DegreePlan>({
@@ -194,26 +155,5 @@ export function useReplaceDegreePlan() {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.degreePlan })
       queryClient.invalidateQueries({ queryKey: ["graduation-progress"] })
     },
-  })
-}
-
-export function useDegreePlanRecommendations(
-  year: string,
-  term: Term,
-  pace: number,
-  enabled = true,
-) {
-  const { data: user } = useSession(enabled)
-  return useQuery<DegreePlanRecommendations>({
-    queryKey: QUERY_KEYS.degreePlanRecommendations(year, term, pace),
-    queryFn: () =>
-      requestJson<DegreePlanRecommendations>(
-        `/degree-plan/recommendations?${new URLSearchParams({
-          year,
-          term,
-          maxPerTerm: String(pace),
-        }).toString()}`,
-      ),
-    enabled: enabled && !!user,
   })
 }

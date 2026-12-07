@@ -7,7 +7,7 @@ import type { AppTheme } from "@/atlas/lib/theme"
 // Reject oversized attachments before they hit the request (base64 inflates ~33%).
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
-export interface PromptInputBoxProps {
+interface PromptInputBoxProps {
   value: string
   onValueChange: (value: string) => void
   /** Send the message. `image` is a base64 data URL when one is staged. */

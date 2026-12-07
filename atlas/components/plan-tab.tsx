@@ -160,7 +160,7 @@ export function PlanTab({ preview = false }: { preview?: boolean }) {
 
   // Past semesters sit to the left; the board opens on the current one and
   // stays anchored there through late data or layout changes (a history column
-  // arriving after the first paint shifted prod by one column) until the
+  // arriving after the first paint once shifted it by a column) until the
   // student moves it themselves.
   const anchorBoard = useCallback(() => {
     if (userMovedBoard.current || loading) return

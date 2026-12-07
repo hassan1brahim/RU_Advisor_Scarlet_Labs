@@ -58,6 +58,3 @@ export const DCS_CLASSROOMS: ReadonlySet<string> = new Set([
   "TIL-258", "TIL-264", "VD-211", "VH-104", "VH-105", "WAL-203", "WAL-210", "WL-128",
   "ZAM-EDR", "ZAM-MPR",
 ])
-
-/** 306 rooms, captured 2026-08-05. */
-export const DCS_CLASSROOM_COUNT = 306

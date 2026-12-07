@@ -14,16 +14,6 @@ export const DAY_FULL: Record<string, string> = {
   Sun: "Sunday",
 }
 
-const DAY_SHORT: Record<string, string> = {
-  Mon: "M",
-  Tue: "T",
-  Wed: "W",
-  Thu: "Th",
-  Fri: "F",
-  Sat: "Sa",
-  Sun: "Su",
-}
-
 export function normalizeDay(raw: string): string | null {
   const s = raw.trim().toUpperCase()
   if (!s) return null
@@ -126,7 +116,7 @@ export function formatMeetingLocation(
  * would otherwise send a Newark student to a New Brunswick classroom page,
  * which is worse than no link at all.
  */
-export function classroomUrl(
+function classroomUrl(
   meeting: Pick<MeetingTime, "campus" | "building" | "room">,
 ): string | null {
   if (meeting.campus && NON_NEW_BRUNSWICK_CAMPUS_RE.test(meeting.campus)) return null
@@ -138,7 +128,7 @@ export function classroomUrl(
   return `https://webapps.rutgers.edu/dcs/classrooms/${encodeURIComponent(slug)}`
 }
 
-export interface BuildingMapLink {
+interface BuildingMapLink {
   url: string
   /** Official building name, so the UI can say WHERE the pin goes. */
   name: string
@@ -152,7 +142,7 @@ export interface BuildingMapLink {
  * worth offering when DCS has no page, which is 49.9% of Fall 2026 meetings
  * that carry a room.
  *
- * Unlike the `maps.rutgers.edu/?search=` link #506 shipped, this cannot resolve
+ * Unlike a `maps.rutgers.edu/?search=` link, this cannot resolve
  * to nothing: that app read no query parameter at all and opened a blank campus
  * map, whereas a `query=<lat>,<lng>` search lands on the exact point. The pin is
  * a real answer, just a less precise one than a room page, so a caller must
@@ -163,7 +153,7 @@ export interface BuildingMapLink {
  * that are unique only within New Brunswick, so a Newark meeting looked up here
  * would resolve to a New Brunswick building in another city.
  */
-export function buildingMapLink(
+function buildingMapLink(
   meeting: Pick<MeetingTime, "campus" | "building">,
 ): BuildingMapLink | null {
   if (meeting.campus && NON_NEW_BRUNSWICK_CAMPUS_RE.test(meeting.campus)) return null
@@ -189,7 +179,7 @@ export function buildingMapLink(
  * URL: a caller must be able to say which one it is offering instead of
  * quietly passing a pin off as the room.
  */
-export type LocationLink =
+type LocationLink =
   | { kind: "room"; url: string }
   | { kind: "building"; url: string; name: string }
 
@@ -201,48 +191,4 @@ export function locationLink(
   const building = buildingMapLink(meeting)
   if (building) return { kind: "building", url: building.url, name: building.name }
   return null
-}
-
-/**
- * Compact section schedule for search and watching rows.
- *
- * Meetings with the same time and campus are grouped into a Rutgers-style
- * ordered day label: "T/Th 8:30 AM – 9:50 AM · Livingston".
- */
-export function formatMeetingLine(meetings: MeetingTime[] | null | undefined): string {
-  if (!meetings?.length) return ""
-
-  const groups = new Map<string, {
-    days: string[]
-    start: number
-    end: number
-    campus: string
-  }>()
-
-  for (const meeting of meetings) {
-    const day = normalizeDay(meeting.day)
-    if (!day || !Number.isFinite(meeting.start) || !Number.isFinite(meeting.end)) continue
-    const campus = meeting.campus?.trim() ?? ""
-    const key = `${meeting.start}|${meeting.end}|${campus}`
-    const group = groups.get(key) ?? {
-      days: [],
-      start: meeting.start,
-      end: meeting.end,
-      campus,
-    }
-    if (!group.days.includes(day)) group.days.push(day)
-    groups.set(key, group)
-  }
-
-  return [...groups.values()]
-    .sort((a, b) => mins(a.start) - mins(b.start))
-    .map((group) => {
-      const days = group.days
-        .sort((a, b) => DAY_ORDER.indexOf(a as typeof DAY_ORDER[number]) - DAY_ORDER.indexOf(b as typeof DAY_ORDER[number]))
-        .map((day) => DAY_SHORT[day])
-        .join("/")
-      const time = `${fmtTime(group.start)} – ${fmtTime(group.end)}`
-      return `${days} ${time}${group.campus ? ` · ${group.campus}` : ""}`
-    })
-    .join(" · ")
 }

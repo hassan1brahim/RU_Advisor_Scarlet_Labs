@@ -7,10 +7,10 @@ export interface DisplayMessage extends ChatMessage {
   steps?: ChatStep[];
 }
 
-export type SendFn = (message: string, history: DisplayMessage[]) => Promise<ChatReply>;
+type SendFn = (message: string, history: DisplayMessage[]) => Promise<ChatReply>;
 
 /** Ask the server for the advisor's reply to `message`, given the turns before it. */
-export async function requestReply(message: string, history: DisplayMessage[]): Promise<ChatReply> {
+async function requestReply(message: string, history: DisplayMessage[]): Promise<ChatReply> {
   const response = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

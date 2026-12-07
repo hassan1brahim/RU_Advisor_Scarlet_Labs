@@ -38,7 +38,7 @@ const UNIT_CAMPUS = new Map<string, CampusCode>([
  * cannot name a campus. Listed rather than merely omitted so "known to be
  * ambiguous" reads differently from "not in the data yet".
  */
-export const MULTI_CAMPUS_UNITS: ReadonlySet<string> = new Set([
+const MULTI_CAMPUS_UNITS: ReadonlySet<string> = new Set([
   "18", // Graduate School of Applied and Professional Psychology (CM, NB)
   "19", // School of Social Work (CM, NB, NK)
   "22", // Rutgers Business School - Newark/New Brunswick (Graduate) (NB, NK)

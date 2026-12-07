@@ -11,7 +11,7 @@
  * offering school. It is NOT constant — 26 distinct schools appear in a single
  * term, 72% of courses are not `01`, and 65 subjects span more than one school
  * — so it can never be guessed from the subject. It is now persisted
- * (`offeringUnitCode`, #614), and `formatCourseCode` writes the full form when
+ * (`offeringUnitCode`), and `formatCourseCode` writes the full form when
  * a caller has it and the short form when it does not. Rows synced before the
  * column existed have no unit, so both forms are live at once and the short
  * form stays the safe default.
@@ -34,7 +34,7 @@
  * not listed — they are the truncation problem described on formatCourseTitle,
  * and shouting them would entrench it.
  */
-export const COURSE_TITLE_ACRONYMS = new Set([
+const COURSE_TITLE_ACRONYMS = new Set([
   "AI",
   "AIDS",
   "EOF",

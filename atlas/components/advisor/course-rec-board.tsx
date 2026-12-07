@@ -75,7 +75,7 @@ export function CourseRecBoard({ codes, schedule, flags, t, isMobile }: { codes:
             number: s.number,
             index: s.index,
             added_by: "ai",
-            note: "From your Atlas plan",
+            note: "From your plan",
           })
           added += 1
         } catch {

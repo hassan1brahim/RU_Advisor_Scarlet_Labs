@@ -18,7 +18,7 @@ export interface PlanTimelineRow {
   courses: PlanTimelineCourse[]
 }
 
-export interface PlanTimeline {
+interface PlanTimeline {
   completed: PlanTimelineRow[]
   unknownCompleted: PlanTimelineCourse[]
   upcoming: PlanTimelineRow[]

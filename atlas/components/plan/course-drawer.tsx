@@ -88,7 +88,7 @@ export function CourseDrawer({
 
   // Escape and the scroll lock used to live here; the focus trap, focus
   // restoration and inert background were missing entirely despite the
-  // `aria-modal` on the panel below (#809).
+  // `aria-modal` on the panel below.
   useDialogChrome({ open: mounted, onClose, dialogRef: overlayRef, overlayRef })
 
   const replace = async (

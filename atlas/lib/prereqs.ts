@@ -33,7 +33,7 @@ function toShort(code: string): string {
  * `parsePrereqGroups` drops it because everything keys on subject:number, but
  * MATCHING needs it: 01:198:335 and 21:198:335 are different courses.
  */
-export interface PrereqRef {
+interface PrereqRef {
   short: string
   unit: string | null
   /** From an "EQUAL or GREATER" clause: any same-subject course numbered at least this high counts. */
@@ -41,12 +41,12 @@ export interface PrereqRef {
 }
 
 /** The same AND/OR structure, with each code's offering unit preserved. */
-export function parsePrereqRefs(prereqHtml: string | null | undefined): PrereqRef[][][] {
+function parsePrereqRefs(prereqHtml: string | null | undefined): PrereqRef[][][] {
   if (!prereqHtml) return []
   const alternatives = prereqHtml.split(/<em>\s*OR\s*<\/em>/i)
   const result: PrereqRef[][][] = []
   for (const alt of alternatives) {
-    // WebReg also joins top-level groups with <em>AND</em> (#804).
+    // WebReg also joins top-level groups with <em>AND</em>.
     const clean = stripHtml(alt.replace(/<em>\s*AND\s*<\/em>/gi, " and ")).trim()
     if (!clean) continue
     const components = clean.split(/\s+and\s+/)
@@ -135,7 +135,7 @@ export function prereqsMet(
 // either. Unknown/absent grade and In-Progress count (mirrors the server).
 const FAILS_PREREQ_RE = /^(D[+-]?|F|W|NC|U)$/
 
-export function gradeMeetsPrereq(grade: string | null | undefined): boolean {
+function gradeMeetsPrereq(grade: string | null | undefined): boolean {
   if (grade == null) return true
   const g = grade.trim().toUpperCase()
   if (!g) return true

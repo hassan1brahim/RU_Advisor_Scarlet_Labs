@@ -1,5 +1,5 @@
 // Full names for Rutgers core codes, mirroring WebReg's "Core Code" dropdown.
-export const CORE_CODE_NAMES: Readonly<Record<string, string>> = {
+const CORE_CODE_NAMES: Readonly<Record<string, string>> = {
   CE: "Non-Core: Community Engagement",
   AHo: "Philosophical and Theoretical Issues",
   AHp: "Arts and Literatures",

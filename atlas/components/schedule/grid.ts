@@ -5,17 +5,15 @@
 
 import { formatCourseTitle } from "@/atlas/lib/course-format"
 import {
-  DAY_FULL,
   DAY_ORDER,
-  fmtTime,
   mins,
   normalizeDay,
 } from "@/atlas/lib/meeting-format"
 import type { Course, Term } from "@/atlas/lib/types"
 
-export { DAY_FULL, DAY_ORDER, fmtTime, mins, normalizeDay } from "@/atlas/lib/meeting-format"
+export { DAY_FULL, DAY_ORDER, fmtTime, mins,  } from "@/atlas/lib/meeting-format"
 
-export interface ScheduleInput {
+interface ScheduleInput {
   sections: { subject: string; number: string; index: number }[]
   year: string
   term: Term
@@ -55,7 +53,7 @@ export interface SchedSection {
 
 // Deterministic per-subject color. Still used where campus isn't the point
 // (e.g. a single-course preview).
-export const PALETTE = [
+const PALETTE = [
   { bg: "#CFE6F5", bar: "#4A90C2", text: "#2C5E7E" },
   { bg: "#FAD9B0", bar: "#E0913C", text: "#8A551B" },
   { bg: "#CDEBC8", bar: "#5FB257", text: "#3C7A39" },
@@ -70,89 +68,6 @@ export function subjectColor(code: string): { bg: string; bar: string; text: str
   let h = 0
   for (let i = 0; i < code.length; i++) h = (h * 31 + code.charCodeAt(i)) >>> 0
   return PALETTE[h % PALETTE.length]
-}
-
-export type SwatchColor = { bg: string; bar: string; text: string }
-
-/**
- * Campus colours. The catalog stores a campus label per MEETING (alongside
- * building and room), so a block's campus is real data, not an inference — and
- * seeing it is the point: Rutgers' 40-minute inter-campus travel rule is the
- * single most common way a schedule turns out to be unregisterable.
- *
- * Keyed by the exact labels catalog-mapper's campusLabel() emits, mirrored in
- * NB_CAMPUSES (server/src/planner/agent.service.ts).
- */
-export const CAMPUS_COLORS: Record<string, SwatchColor> = {
-  Busch: { bg: "#CFE6F5", bar: "#4A90C2", text: "#2C5E7E" },
-  "College Avenue": { bg: "#FAD9B0", bar: "#E0913C", text: "#8A551B" },
-  Livingston: { bg: "#CDEBC8", bar: "#5FB257", text: "#3C7A39" },
-  "Douglas/Cook": { bg: "#E1D2F0", bar: "#9168C0", text: "#5E4490" },
-  Online: { bg: "#E7EAC4", bar: "#A6AE55", text: "#646A2E" },
-  // Newark and Camden. Without these every block on a Newark or Camden
-  // student's calendar fell through to CAMPUS_UNKNOWN and read "No campus
-  // listed" — a grey wash asserting we had no location data for a schedule
-  // where every meeting has one. Labels are what catalog-mapper's
-  // campusLabel() emits by title-casing the SIS campusName ('NEWARK',
-  // 'CAMDEN', and the NJIT sections Rutgers-Newark students cross-register).
-  Newark: { bg: "#F5D7D7", bar: "#C2565A", text: "#7E3033" },
-  Camden: { bg: "#D2E7E6", bar: "#4E9A96", text: "#2E625F" },
-  "New Jersey Institute O": { bg: "#EADCC8", bar: "#B08A4F", text: "#6E5426" },
-}
-
-/**
- * Anything with no campus on file: async/TBA sections, or a label the catalog
- * emitted that we have no colour for (e.g. 'Off Campus').
- */
-export const CAMPUS_UNKNOWN: SwatchColor = { bg: "#E6E3DC", bar: "#9A948A", text: "#5C574F" }
-
-/** The campus a section is taught on, or null when the catalog has none.
- *
- * FALLBACK ONLY, for the section-level contexts that have no meeting to key on
- * (the async/TBA list). A section spanning campuses has no single campus, so
- * anywhere a meeting is in hand, colour that meeting — see campusColor. */
-export function sectionCampus(s: SchedSection): string | null {
-  if (s.async) return "Online"
-  return s.meetings.find((m) => m.campus)?.campus ?? null
-}
-
-/** Campus colour for a drawn block, for CalendarGrid's `colorFor`.
- *
- * Pass the MEETING being drawn. Campus is per-meeting data (see CAMPUS_COLORS),
- * and a section that moves mid-week — 198:205 lectures on Busch, recites on
- * College Ave — is precisely the case the colour exists to expose: it's the only
- * shape that can trip the 40-minute travel rule. Keying off the section painted
- * every block with the first meeting's campus, hiding the hop and contradicting
- * the hover card, which reads the meeting.
- *
- * A meeting whose campus the catalog doesn't carry is UNKNOWN, never a sibling
- * meeting's campus: a grey "no campus listed" block is honest, a confidently
- * wrong one is not. */
-export function campusColor(s: SchedSection, m?: { campus: string | null }): SwatchColor {
-  const campus = m === undefined ? sectionCampus(s) : m.campus
-  return (campus && CAMPUS_COLORS[campus]) || CAMPUS_UNKNOWN
-}
-
-/** The campuses this schedule actually touches, for the legend. Only what's on
- * screen is listed — a legend of campuses you aren't on is noise. Walks every
- * MEETING: a schedule whose only College Ave class is one recitation still puts
- * you on College Ave, and the legend is where that becomes visible. */
-export function campusesInUse(sections: SchedSection[]): { label: string; color: SwatchColor }[] {
-  const seen = new Set<string>()
-  let unknown = false
-  for (const s of sections) {
-    if (s.async) { seen.add("Online"); continue }
-    if (!s.meetings.length) { unknown = true; continue }
-    for (const m of s.meetings) {
-      if (m.campus && CAMPUS_COLORS[m.campus]) seen.add(m.campus)
-      else unknown = true
-    }
-  }
-  const out = Object.keys(CAMPUS_COLORS)
-    .filter((c) => seen.has(c))
-    .map((label) => ({ label, color: CAMPUS_COLORS[label] }))
-  if (unknown) out.push({ label: "No campus listed", color: CAMPUS_UNKNOWN })
-  return out
 }
 
 function meetingLoc(m: { building?: string | null; room?: string | null }): string | null {
@@ -255,13 +170,13 @@ const NB_CAMPUSES = new Set(["Busch", "College Avenue", "Douglas/Cook", "Downtow
  * ⚠️ Mirrors server/src/lib/meeting-conflicts.ts. Two copies of one rule will
  * eventually disagree and the student hits whichever path they happened to
  * use, so change both or neither. Pinned by grid.test.ts. */
-export const MIN_INTER_CAMPUS_GAP_MINUTES = 40
+const MIN_INTER_CAMPUS_GAP_MINUTES = 40
 const SHORT_HOP_GAP_MINUTES = 30
 const SHORT_HOP_PAIRS = new Set(["Busch|Livingston", "College Avenue|Downtown NB"])
 
 /** Minimum same-day gap WebReg requires between two different NB campuses.
  * Order-independent: keyed on the sorted pair. */
-export function minInterCampusGapMinutes(campusA: string, campusB: string): number {
+function minInterCampusGapMinutes(campusA: string, campusB: string): number {
   return SHORT_HOP_PAIRS.has([campusA, campusB].sort().join("|"))
     ? SHORT_HOP_GAP_MINUTES
     : MIN_INTER_CAMPUS_GAP_MINUTES
@@ -336,178 +251,7 @@ export interface PlacedMeeting<S> {
   span: number
 }
 
-// ── free-time + availability (Phase 3) ──────────────────────────────────────
-// All times below are in MINUTES-since-midnight (use `mins()` to convert the
-// catalog's military ints). A section with no meetings (async/TBA) never makes
-// anyone "busy".
-
-export interface Interval {
-  start: number
-  end: number
-}
-
-/** A window everyone in the comparison is simultaneously free. */
-export interface SharedFreeWindow {
-  day: string
-  start: number
-  end: number
-  /** Whether the window ends at a real busy boundary or only at the display
-   * day's 10pm clamp. Callers must not present the clamp as known availability. */
-  endsAt: "class" | "day-end"
-}
-
-/** The waking window a shared gap is worth reporting inside. Free at 3am is
- *  true and useless. */
-const SHARED_DAY_START = 8 * 60
-const SHARED_DAY_END = 22 * 60
-/** Shorter than this is not enough time to actually do anything together. */
-const MIN_SHARED_FREE_MINUTES = 30
-
-/**
- * Windows where EVERY person is free on a given day, derived by merging all of
- * their busy intervals together and taking the gaps.
- *
- * Someone who is not sharing their schedule contributes no busy time, so they
- * would silently widen everyone's availability. Callers must exclude them
- * rather than passing an empty schedule.
- */
-export function sharedFreeWindows(
-  people: { sections: { meetings: Meeting[] }[]; busyBlocks?: BusyBlockInterval[] }[],
-  day: string,
-): SharedFreeWindow[] {
-  if (people.length === 0) return []
-
-  const busy: Interval[] = []
-  for (const person of people) {
-    busy.push(...busyIntervals(person.sections, day))
-    for (const block of person.busyBlocks ?? []) {
-      if (block.day === day) busy.push({ start: block.startMinute, end: block.endMinute })
-    }
-  }
-  busy.sort((a, b) => a.start - b.start)
-
-  const merged: Interval[] = []
-  for (const interval of busy) {
-    const last = merged[merged.length - 1]
-    if (last && interval.start <= last.end) last.end = Math.max(last.end, interval.end)
-    else merged.push({ ...interval })
-  }
-
-  const windows: SharedFreeWindow[] = []
-  let cursor = SHARED_DAY_START
-  for (const interval of merged) {
-    if (interval.start > cursor) {
-      const end = Math.min(interval.start, SHARED_DAY_END)
-      windows.push({ day, start: cursor, end, endsAt: end === SHARED_DAY_END ? "day-end" : "class" })
-    }
-    cursor = Math.max(cursor, interval.end)
-    if (cursor >= SHARED_DAY_END) break
-  }
-  if (cursor < SHARED_DAY_END) windows.push({ day, start: cursor, end: SHARED_DAY_END, endsAt: "day-end" })
-
-  return windows.filter((window) => window.end - window.start >= MIN_SHARED_FREE_MINUTES)
-}
-
-export interface BusyBlockInterval {
-  day: string
-  startMinute: number
-  endMinute: number
-}
-
-/** Merge a day's meetings across the given sections into sorted, non-overlapping
- * busy intervals (touching intervals are coalesced). */
-export function busyIntervals(
-  sections: { meetings: Meeting[] }[],
-  day: string,
-): Interval[] {
-  const raw = sections
-    .flatMap((s) => s.meetings.filter((m) => m.day === day))
-    .map((m) => ({ start: mins(m.start), end: mins(m.end) }))
-    .filter((iv) => iv.end > iv.start)
-    .sort((a, b) => a.start - b.start)
-  const merged: Interval[] = []
-  for (const iv of raw) {
-    const last = merged[merged.length - 1]
-    if (last && iv.start <= last.end) last.end = Math.max(last.end, iv.end)
-    else merged.push({ ...iv })
-  }
-  return merged
-}
-
-/** The shared-free bands on `day`: the complement, within [winStart, winEnd],
- * of the UNION of every owner's busy time. Free = nobody is busy. Pass the
- * flattened sections of all visible owners. Returns sorted gaps (minutes). */
-export function sharedFreeBlocks(
-  sections: { meetings: Meeting[] }[],
-  day: string,
-  winStart: number,
-  winEnd: number,
-): Interval[] {
-  if (winEnd <= winStart) return []
-  const busy = busyIntervals(sections, day)
-  const gaps: Interval[] = []
-  let cursor = winStart
-  for (const iv of busy) {
-    if (iv.end <= winStart || iv.start >= winEnd) continue
-    const s = Math.max(iv.start, winStart)
-    if (s > cursor) gaps.push({ start: cursor, end: s })
-    cursor = Math.max(cursor, Math.min(iv.end, winEnd))
-  }
-  if (cursor < winEnd) gaps.push({ start: cursor, end: winEnd })
-  return gaps
-}
-
-/** Is this schedule free at `nowMins` on `day`? A meeting is busy on its
- * half-open interval [start, end) so back-to-back classes read as "in the
- * later class" at the boundary, not free. */
-export function isFreeAt(
-  sections: { meetings: Meeting[] }[],
-  day: string,
-  nowMins: number,
-  busyBlocks: BusyBlockInterval[] = [],
-): boolean {
-  for (const s of sections) {
-    for (const m of s.meetings) {
-      if (m.day !== day) continue
-      if (nowMins >= mins(m.start) && nowMins < mins(m.end)) return false
-    }
-  }
-  for (const block of busyBlocks) {
-    if (block.day !== day) continue
-    if (nowMins >= block.startMinute && nowMins < block.endMinute) return false
-  }
-  return true
-}
-
-/** JS `Date.getDay()` (0=Sun…6=Sat) → our DAY_ORDER key. */
-export function weekdayKey(jsDay: number): string {
-  return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][jsDay] ?? "Mon"
-}
-
-export interface CommonCourse {
-  code: string
-  title: string
-  sameSection: boolean
-}
-
-/** Courses two schedules share, matched by course code. `sameSection` is true
- * when both are in the exact same section (index), i.e. truly together. */
-export function commonCourses(
-  a: { code: string; title: string; index: number }[],
-  b: { code: string; title: string; index: number }[],
-): CommonCourse[] {
-  const byCode = new Map<string, { index: number }>()
-  for (const s of b) byCode.set(s.code, { index: s.index })
-  const seen = new Set<string>()
-  const out: CommonCourse[] = []
-  for (const s of a) {
-    const match = byCode.get(s.code)
-    if (!match || seen.has(s.code)) continue
-    seen.add(s.code)
-    out.push({ code: s.code, title: s.title, sameSection: match.index === s.index })
-  }
-  return out.sort((x, y) => x.code.localeCompare(y.code))
-}
+// ── Meeting layout ──────────────────────────────────────────────────────────
 
 /** Collect a day's meetings across the given sections and assign side-by-side
  * columns so overlapping blocks render next to each other (greedy interval

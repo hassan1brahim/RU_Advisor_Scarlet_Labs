@@ -3,10 +3,8 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react"
 
 import { LocationLink } from "@/atlas/components/ui/location-link"
-import { ReportProblemLink } from "@/atlas/components/bug-report-widget"
 import type { AppTheme } from "@/atlas/lib/theme"
-import type { Calendar, Course, Section, SemesterSelection } from "@/atlas/lib/types"
-import { WatchSectionButton } from "@/atlas/components/courses/watch-section-button"
+import type { Calendar, Course, Section } from "@/atlas/lib/types"
 import { useActiveCalendar, useAddCalendarSection, useCalendars, useCompletedCourses, useCoursesByCodes, useCreateCalendar, useSetActiveCalendar } from "@/atlas/lib/api"
 import { isPrereqAltMet } from "@/atlas/lib/graph-utils"
 import { parsePrereqGroups, parsePrereqTitles, prereqCreditSet, prereqsMet } from "@/atlas/lib/prereqs"
@@ -53,7 +51,7 @@ function SectionMeta({ section, t }: { section: Section; t: AppTheme }) {
       ) : null}
       {section.exam_code ? (
         <span style={{ fontSize: 10, color: t.textMuted }}>
-          Rutgers exam code {section.exam_code}{examCodeLabel(section.exam_code) ? ` — ${examCodeLabel(section.exam_code)}` : ""}
+          Rutgers exam code {section.exam_code}{examCodeLabel(section.exam_code) ? `: ${examCodeLabel(section.exam_code)}` : ""}
         </span>
       ) : null}
       {section.special_permission ? (
@@ -71,8 +69,8 @@ function SectionMeta({ section, t }: { section: Section; t: AppTheme }) {
           reliably open all semester carries a weeks-old value despite being
           seen every night. The monitor writes it on every poll, but only for
           sections someone is watching. The one statement true of both is that
-          this is the timestamp of our most recent seat record — which is the
-          "as of" stamp #509 asked for. It under-states freshness for stable
+          this is the timestamp of our most recent seat record, which is what
+          "as of" shows. It under-states freshness for stable
           sections rather than over-stating it, which is the safe direction. */}
       {section.last_checked ? (
         <span style={{ fontSize: 10, color: t.textMuted }}>
@@ -174,7 +172,7 @@ export function CourseCard({
   requireTargetCalendar?: boolean
   scheduleContext?: boolean
   onViewSchedule?: () => void
-  /** Open requirements this course still counts toward, from the student's audits (#1018). */
+  /** Open requirements this course still counts toward, from the student's audits. */
   countsToward?: CountsTowardChip[]
 }) {
   const [internalExpanded, setInternalExpanded] = useState(suggestedIndex != null)
@@ -432,14 +430,12 @@ export function CourseCard({
               key={section.index_number}
               section={section}
               t={t}
-              isMobile={isMobile}
               onAdd={addToCalendar}
               isAdded={addedIndexes.has(section.index_number)}
               isSuggested={section.index_number === suggestedIndex}
               fit={sectionFit.get(section.index_number)}
               scheduleContext={scheduleContext}
               onViewSchedule={onViewSchedule}
-              semester={{ year: course.year, term: course.term, campus: course.campus }}
               onPreview={() => {
                 const candidate = hydrateSections({
                   sections: [{ subject: course.subject, number: course.number, index: section.index_number }],
@@ -476,16 +472,6 @@ export function CourseCard({
       )}
 
       {showPrereqs && <PrereqModal prereqString={course.prerequisites} onClose={() => setShowPrereqs(false)} t={t} />}
-      <div style={{ marginTop: 12, textAlign: "right" }}>
-        <ReportProblemLink
-          topic={{
-            kind: "course",
-            id: `${course.subject}:${course.number} ${course.year ?? ""}${course.term ?? ""} ${course.campus ?? ""}`.trim(),
-            label: `${course.subject}:${course.number} ${formatCourseTitle(course.title)}`,
-          }}
-          color={t.textMuted}
-        />
-      </div>
     </div>
   )
 
@@ -655,7 +641,7 @@ export function CourseCard({
   )
 }
 
-function SectionRow({ section, t, isMobile, onAdd, isAdded, isSuggested, onPreview, fit, scheduleContext, onViewSchedule, semester }: { section: Section; t: AppTheme; isMobile: boolean; onAdd: (index: number) => Promise<void>; isAdded: boolean; isSuggested?: boolean; onPreview: () => void; fit?: { kind: "conflict" | "commute"; detail: string }; scheduleContext: boolean; onViewSchedule?: () => void; semester: SemesterSelection }) {
+function SectionRow({ section, t, onAdd, isAdded, isSuggested, onPreview, fit, scheduleContext, onViewSchedule }: { section: Section; t: AppTheme; onAdd: (index: number) => Promise<void>; isAdded: boolean; isSuggested?: boolean; onPreview: () => void; fit?: { kind: "conflict" | "commute"; detail: string }; scheduleContext: boolean; onViewSchedule?: () => void }) {
   const isOpen = section.is_open
   const statusBg = isOpen ? t.greenBg : t.redBg
   const statusColor = isOpen ? t.green : t.red
@@ -698,7 +684,7 @@ function SectionRow({ section, t, isMobile, onAdd, isAdded, isSuggested, onPrevi
           </span>
           {isSuggested && (
             <span style={{ fontSize: 10, color: t.accent, fontWeight: 800, whiteSpace: "nowrap" }}>
-              ★ Atlas's pick
+              ★ Suggested
             </span>
           )}
         </div>
@@ -798,7 +784,6 @@ function SectionRow({ section, t, isMobile, onAdd, isAdded, isSuggested, onPrevi
             {addLabel}
           </button>
           )}
-          {!isOpen && <WatchSectionButton indexNumber={section.index_number} semester={semester} t={t} />}
       </div>
     </div>
   )

@@ -1,18 +1,16 @@
 // The HTTP client every api module shares: fetch plumbing, retry, error
 // shaping, failure telemetry and the cached session.
 //
-// Split out of the 2,796-line lib/api.ts (#645).
 
 import type { User } from "../types"
 import { SAMPLE_READ_ONLY, announceSampleBlocked, withSampleHeader } from "@/atlas/lib/sample"
 import { OFFLINE_ERROR_MESSAGE, UNREACHABLE_ERROR_MESSAGE } from "@/atlas/lib/app-runtime"
-import { clearPersistedQueryCache } from "@/atlas/lib/query-persist"
-import { captureApiFailure, captureBeforeUnload, httpFailureKind, noteApiSuccess, transportFailureKind, type ApiFailureKind } from "@/atlas/lib/analytics"
+import { captureApiFailure, httpFailureKind, noteApiSuccess, transportFailureKind } from "@/atlas/lib/analytics"
 import { parseNullableBody } from "@/atlas/lib/nullable-body"
 
 // JSON APIs stay same-origin through Next's rewrite. Only Advisor SSE bypasses
 // that rewrite, because streaming responses are buffered there.
-export const API_BASE = "/api/engine"
+const API_BASE = "/api/engine"
 const SESSION_CACHE_KEY = "atlasru.session.v1"
 export const REFERENCE_DATA_STALE_TIME = 12 * 60 * 60 * 1000
 
@@ -33,7 +31,7 @@ export function writeCachedSession(user: User | null) {
   } catch { /* ignore storage failures */ }
 }
 
-export function clearCachedSession() {
+function clearCachedSession() {
   if (typeof window === "undefined") return
   try {
     window.localStorage.removeItem(SESSION_CACHE_KEY)
@@ -246,8 +244,4 @@ export async function requestNullableJson<T>(path: string, init?: RequestInit): 
     captureInvalidResponse(path, init, res, startedAt, error)
     throw error
   }
-}
-
-export async function requestVoid(path: string, init?: RequestInit): Promise<void> {
-  await fetchApi(path, init)
 }

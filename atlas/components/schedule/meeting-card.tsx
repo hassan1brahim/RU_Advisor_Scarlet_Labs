@@ -13,7 +13,7 @@ import { fmtTime, type PlacedMeeting, type SchedSection } from "./grid"
 // block; everything else — full course name, code:index, section, time, room,
 // campus, instructor + RMP rating, credits, core codes — lives here.
 
-export interface MeetingCardProps {
+interface MeetingCardProps {
   t: AppTheme
   s: SchedSection
   /** The specific meeting being hovered (drives time/room/campus). Omit for async. */

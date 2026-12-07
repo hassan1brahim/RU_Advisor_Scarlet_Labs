@@ -4,7 +4,7 @@ import { useEffect, useState, type RefObject } from "react"
 
 const TITLE_SIZES = [10, 9.5, 9, 8.5, 8, 7.5, 7]
 export const TITLE_MIN_SIZE = TITLE_SIZES[TITLE_SIZES.length - 1]
-export const TITLE_MAX_SIZE = TITLE_SIZES[0]
+const TITLE_MAX_SIZE = TITLE_SIZES[0]
 
 // Names like "Marx,Nietzsche,Freud" have no space to wrap at, so a comma or
 // slash gets a zero-width break after it. Hyphens already break on their own.

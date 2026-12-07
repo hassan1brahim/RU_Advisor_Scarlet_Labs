@@ -6,7 +6,7 @@ import type { CompletedCourse, Term } from "@/atlas/lib/types"
 
 type Semester = { year: string; term: Term }
 
-export type PrereqCredit = {
+type PrereqCredit = {
   /** Codes (plus campus markers) usable as prerequisites by `target`. */
   credits: Set<string>
   /** Codes from the transcript: taken, or in progress in an earlier term. */

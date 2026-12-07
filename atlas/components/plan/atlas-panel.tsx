@@ -24,7 +24,7 @@ const SUGGESTIONS = [
 ]
 
 /** Counts of what one update_plan result applied, for analytics. */
-export function appliedCounts(result: unknown): { added: number; removed: number; moved: number } | null {
+function appliedCounts(result: unknown): { added: number; removed: number; moved: number } | null {
   const applied = (result as { applied?: unknown })?.applied
   if (!Array.isArray(applied)) return null
   const count = (verb: string) => applied.filter((line) => typeof line === "string" && line.startsWith(verb)).length

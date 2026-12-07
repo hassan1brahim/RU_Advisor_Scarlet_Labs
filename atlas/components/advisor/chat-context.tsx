@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from "react"
+import { createContext, useContext, useState, type Dispatch, type SetStateAction } from "react"
 import type { AdvisorRoadmap, AdvisorSchedule, ChatTurn, CourseFlag, RecommendedCourse } from "@/atlas/components/advisor/shared"
 
 /** A rendered chat turn. Assistant turns may carry hydrated course cards, a
@@ -35,26 +35,6 @@ interface ChatState {
 }
 
 const ChatContext = createContext<ChatState | null>(null)
-
-/**
- * Holds the advisor conversation. Mounted in the persistent (tabs) layout so the
- * chat survives tab navigation — the AdvisorTab page component unmounts on every
- * route change, which would otherwise wipe its local chat state.
- */
-export function ChatProvider({ children }: { children: ReactNode }) {
-  const [turns, setTurns] = useState<Turn[]>([])
-  const [input, setInput] = useState("")
-  const [pendingSubmit, setPendingSubmit] = useState(false)
-  const [activeConversationId, setActiveConversationId] = useState<number | null>(null)
-  const [planHandoff, setPlanHandoff] = useState<string | null>(null)
-  return (
-    <ChatContext.Provider
-      value={{ turns, setTurns, input, setInput, pendingSubmit, setPendingSubmit, activeConversationId, setActiveConversationId, planHandoff, setPlanHandoff }}
-    >
-      {children}
-    </ChatContext.Provider>
-  )
-}
 
 /**
  * Returns the shared chat state when rendered under a ChatProvider (the normal

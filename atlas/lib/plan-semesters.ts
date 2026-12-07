@@ -1,6 +1,5 @@
 import type { PlanTimelineRow } from "@/atlas/lib/plan-timeline"
 import {
-  PLANNING_HORIZON_TERMS,
   nextTerm,
   termOrdinal,
 } from "@/atlas/lib/terms"
@@ -73,19 +72,6 @@ export function termCredits(row: PlanTimelineRow): {
     },
     { total: 0, unknown: 0 },
   )
-}
-
-export function addableTerms(
-  now: Semester,
-  lookahead = PLANNING_HORIZON_TERMS,
-): Semester[] {
-  const result: Semester[] = []
-  let cursor = nextTerm(now.year, now.term)
-  for (let index = 0; index < Math.max(0, lookahead); index += 1) {
-    result.push(cursor)
-    cursor = nextTerm(cursor.year, cursor.term)
-  }
-  return result
 }
 
 /**

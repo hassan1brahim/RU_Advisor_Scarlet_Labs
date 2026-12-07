@@ -14,7 +14,7 @@ const TERM_RANK: Record<Term, number> = {
   fall: 3,
 }
 
-export const TERMS: readonly Term[] = ["winter", "spring", "summer", "fall"]
+const TERMS: readonly Term[] = ["winter", "spring", "summer", "fall"]
 
 const TERM_CYCLE = TERMS
 
@@ -42,31 +42,6 @@ export function nextTerm(
   return {
     year: String(term === "fall" ? Number(year) + 1 : year),
     term: next,
-  }
-}
-
-/** Advances to the next standard Fall/Spring academic semester. */
-export function nextAcademicTerm(
-  year: string | number,
-  term: Term,
-): { year: string; term: Extract<Term, "spring" | "fall"> } {
-  if (term === "winter") return { year: String(year), term: "spring" }
-  if (term === "spring" || term === "summer") {
-    return { year: String(year), term: "fall" }
-  }
-  return { year: String(Number(year) + 1), term: "spring" }
-}
-
-export function prevTerm(
-  year: string | number,
-  term: Term,
-): { year: string; term: Term } {
-  const index = TERM_CYCLE.indexOf(term)
-  const previous =
-    TERM_CYCLE[(index - 1 + TERM_CYCLE.length) % TERM_CYCLE.length]
-  return {
-    year: String(term === "winter" ? Number(year) - 1 : year),
-    term: previous,
   }
 }
 
@@ -98,8 +73,8 @@ const EASTERN = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 })
 
-/** The date on the Rutgers calendar (Eastern), matching the server's copy (#845). */
-export function easternCalendar(date: Date): { year: number; month: number; day: number } {
+/** The date on the Rutgers calendar (Eastern), matching the server's copy. */
+function easternCalendar(date: Date): { year: number; month: number; day: number } {
   const parts = Object.fromEntries(EASTERN.formatToParts(date).map((p) => [p.type, p.value]))
   return { year: Number(parts.year), month: Number(parts.month), day: Number(parts.day) }
 }
@@ -114,38 +89,4 @@ export function currentTerm(date = new Date()): { year: string; term: Term } {
     year: String(year),
     term: month >= 9 ? "fall" : month >= 5 ? "summer" : "spring",
   }
-}
-
-/** The term whose week a student is living: Fall Sep 1-Dec 14, Spring Dec 15-May 14, Summer May 15-Aug 31. */
-export function inSessionTerm(date = new Date()): { year: string; term: Term } {
-  const { year, month, day } = easternCalendar(date)
-  if (month === 12 && day >= 15) return { year: String(year + 1), term: "spring" }
-  if (month >= 9) return { year: String(year), term: "fall" }
-  if (month > 5 || (month === 5 && day >= 15)) return { year: String(year), term: "summer" }
-  return { year: String(year), term: "spring" }
-}
-
-/** In-session term if the student has a schedule for it, else their latest earlier term with one. */
-export function defaultScheduleTerm(
-  calendars: { year: string; term: Term; count: number }[],
-  date = new Date(),
-): { year: string; term: Term } {
-  const now = inSessionTerm(date)
-  const ceiling = termOrdinal(now.year, now.term)
-  const past = calendars
-    .filter((c) => c.count > 0 && termOrdinal(c.year, c.term) <= ceiling)
-    .sort((a, b) => termOrdinal(b.year, b.term) - termOrdinal(a.year, a.term))[0]
-  return past ? { year: past.year, term: past.term } : now
-}
-
-export function registrationDefault(date = new Date()): {
-  year: string
-  term: Extract<Term, "spring" | "fall">
-} {
-  const { year, month, day } = easternCalendar(date)
-  const afterSpringOpens = month === 11 ? day >= 10 : month > 11
-  if (afterSpringOpens) return { year: String(year + 1), term: "spring" }
-  const afterFallOpens = month === 4 ? day >= 20 : month > 4
-  if (afterFallOpens) return { year: String(year), term: "fall" }
-  return { year: String(year), term: "spring" }
 }

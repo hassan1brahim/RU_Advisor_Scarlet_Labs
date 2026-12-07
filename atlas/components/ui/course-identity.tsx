@@ -30,9 +30,9 @@ import type { AppTheme } from "@/atlas/lib/theme"
  *           cells participate in the parent grid directly — that is what keeps
  *           a long title from pushing the right-hand metadata around.
  */
-export type CourseIdentityVariant = "row" | "compact" | "inline" | "grid"
+type CourseIdentityVariant = "row" | "compact" | "inline" | "grid"
 
-export interface CourseIdentityProps {
+interface CourseIdentityProps {
   t: AppTheme
   /** Either a joined "198:206" or a bare subject when `number` is given. */
   subject: string

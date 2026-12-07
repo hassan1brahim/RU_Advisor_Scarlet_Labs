@@ -19,7 +19,7 @@ const srOnly: CSSProperties = {
   border: 0,
 }
 
-export function SkeletonBlock({
+function SkeletonBlock({
   t,
   height = 64,
   radius = 12,
@@ -38,17 +38,6 @@ export function SkeletonBlock({
         border: `1px solid ${t.border}`,
       }}
     />
-  )
-}
-
-export function SkeletonRows({ t, n = 5, height = 64 }: { t: AppTheme; n?: number; height?: number }) {
-  return (
-    <div role="status" aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <span style={srOnly}>Loading</span>
-      {Array.from({ length: n }).map((_, i) => (
-        <SkeletonBlock key={i} t={t} height={height} />
-      ))}
-    </div>
   )
 }
 

@@ -32,7 +32,7 @@
  * for BldgNum, BldgName, Lat, Long and re-join. A code that leaves the join
  * degrades to plain text, never to a wrong pin.
  */
-export interface BuildingLocation {
+interface BuildingLocation {
   /** Official building name, shown to the student so the link says where it goes. */
   name: string
   lat: number
