@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { importAllowed } from "./importSecret";
-import { __resetChatLimits, takeChatSlot } from "./rateLimit";
+import { __resetChatLimits, takeChatSlot, takeGuestSlot, visitorKey } from "./rateLimit";
 
 describe("takeChatSlot", () => {
   const HOUR = 60 * 60 * 1000;
@@ -66,5 +66,31 @@ describe("importAllowed", () => {
     vi.stubEnv("IMPORT_SECRET", "");
     vi.stubEnv("NODE_ENV", "production");
     expect(importAllowed(req())).toBe(false);
+  });
+});
+
+describe("takeGuestSlot", () => {
+  beforeEach(() => __resetChatLimits());
+
+  it("allows 30 new guests per visitor an hour, then frees up", () => {
+    const t = 1_000_000;
+    for (let i = 0; i < 30; i++) expect(takeGuestSlot("a", t).ok).toBe(true);
+    expect(takeGuestSlot("a", t).ok).toBe(false);
+    expect(takeGuestSlot("b", t).ok).toBe(true);
+    expect(takeGuestSlot("a", t + 60 * 60 * 1000).ok).toBe(true);
+  });
+});
+
+describe("visitorKey", () => {
+  const req = (headers: Record<string, string>) => new Request("http://x", { headers });
+
+  it("uses the address the proxy appended, not one the client sent", () => {
+    expect(visitorKey(req({ "x-forwarded-for": "1.1.1.1, 9.9.9.9" }))).toBe("9.9.9.9");
+    expect(visitorKey(req({ "x-forwarded-for": "9.9.9.9" }))).toBe("9.9.9.9");
+  });
+
+  it("falls back to x-real-ip, then one shared bucket", () => {
+    expect(visitorKey(req({ "x-real-ip": "8.8.8.8" }))).toBe("8.8.8.8");
+    expect(visitorKey(req({}))).toBe("unknown");
   });
 });

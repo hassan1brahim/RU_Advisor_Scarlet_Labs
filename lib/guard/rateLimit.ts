@@ -5,7 +5,7 @@ interface Window {
   count: number;
 }
 
-export interface LimitResult {
+interface LimitResult {
   ok: boolean;
   retryAfterSeconds: number;
   reason?: "visitor" | "global";
@@ -13,15 +13,21 @@ export interface LimitResult {
 
 const VISITOR_WINDOW_MS = 10 * 60 * 1000;
 
+const GUEST_WINDOW_MS = 60 * 60 * 1000;
+// A first visit can make several parallel requests before the cookie is set, each creating a guest.
+const GUESTS_PER_VISITOR = 30;
+
 interface LimitState {
   visitors: Map<string, Window>;
   /** Times of accepted requests, oldest first. */
   accepted: number[];
+  /** Planner guests created per visitor. */
+  guests: Map<string, Window>;
 }
 
 // Versioned key: a dev hot reload keeps globalThis, so an older shape must not be reused.
-const g = globalThis as unknown as { __chatLimitsV2?: LimitState };
-const state: LimitState = (g.__chatLimitsV2 ??= { visitors: new Map(), accepted: [] });
+const g = globalThis as unknown as { __chatLimitsV3?: LimitState };
+const state: LimitState = (g.__chatLimitsV3 ??= { visitors: new Map(), accepted: [], guests: new Map() });
 
 function envInt(name: string, fallback: number): number {
   const value = Number(process.env[name]);
@@ -31,6 +37,7 @@ function envInt(name: string, fallback: number): number {
 export function __resetChatLimits() {
   state.visitors.clear();
   state.accepted = [];
+  state.guests.clear();
 }
 
 /**
@@ -75,8 +82,29 @@ export function takeChatSlot(visitor: string, now = Date.now()): LimitResult {
   return { ok: true, retryAfterSeconds: 0 };
 }
 
-/** The client address Railway's proxy reports, or one shared bucket when there is none. */
+/**
+ * Counts one new planner guest. Each guest is a user on the planning engine, so a visitor may create
+ * GUESTS_PER_VISITOR an hour.
+ */
+export function takeGuestSlot(visitor: string, now = Date.now()): LimitResult {
+  let window = state.guests.get(visitor);
+  if (!window || now - window.start >= GUEST_WINDOW_MS) {
+    window = { start: now, count: 0 };
+    state.guests.set(visitor, window);
+  }
+  if (window.count >= GUESTS_PER_VISITOR) {
+    return { ok: false, reason: "visitor", retryAfterSeconds: Math.ceil((window.start + GUEST_WINDOW_MS - now) / 1000) };
+  }
+  window.count += 1;
+  if (state.guests.size > 10_000) state.guests.clear(); // keep memory bounded
+  return { ok: true, retryAfterSeconds: 0 };
+}
+
+/**
+ * The client address added by the hosting proxy (the LAST X-Forwarded-For entry), or one shared bucket.
+ * Earlier entries are whatever the client sent, so trusting them would let anyone pick a fresh address per request.
+ */
 export function visitorKey(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",").map((s) => s.trim()).filter(Boolean);
+  return forwarded?.at(-1) || request.headers.get("x-real-ip") || "unknown";
 }

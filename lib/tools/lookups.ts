@@ -10,7 +10,7 @@ import { atlasPublicError } from "@/lib/atlasru/http";
 import { searchStoredCourses, type CourseSearch, type StoredCourseSearch } from "@/lib/soc/repository";
 
 // What a tool hands the model. A failed lookup stays an error, so it can't read as "no results".
-export interface LookupError {
+interface LookupError {
   status: "error";
   source: "schedule_of_classes" | "atlasru";
   message: string;

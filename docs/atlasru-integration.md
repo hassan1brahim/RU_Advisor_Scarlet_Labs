@@ -1,4 +1,4 @@
-# AtlasRU Degree Navigator integration (T1-8)
+# AtlasRU Degree Navigator integration
 
 ## What each layer means
 
@@ -23,7 +23,7 @@ here. We therefore reuse AtlasRU instead of copying its database or scraping Deg
 
 ## Run it locally
 
-1. Ask the AtlasRU operator for the `Scarlet Labs RU Advisor` API key.
+1. Get an AtlasRU public API key. AtlasRU's maintainer issues them on request.
 2. Copy `.env.example` to `.env.local` and replace the placeholder. `.env.local` is ignored by Git.
 3. Start the app with `npm run dev`.
 4. Search for a program:
@@ -55,13 +55,9 @@ here. We therefore reuse AtlasRU instead of copying its database or scraping Deg
 - A 429 response preserves AtlasRU's `Retry-After` header. Authentication and upstream failures are
   mapped to 502 so credential details are not exposed to clients.
 
-## What this ticket does—and does not—cover
+## Scope
 
-This completes the T1-8 boundary: search Degree Navigator programs and retrieve their structured
-requirements from AtlasRU. These are program templates, not a student's personal degree audit.
-
-T1-9 should ingest live Schedule of Classes data separately. T1-10 can then register thin agent
-tools over both integrations. For example, an advisor receiving `CS` can call the schedule search
-for open and closed sections and `searchAtlasDegrees({ query: "computer science" })` for matching
-major/minor templates. The coordinator should cite each source and should not merge schedule data
-and degree requirements into one untraceable answer.
+These routes return Degree Navigator program templates: the requirements of a major or minor, not a
+student's personal audit. Live sections come from the Schedule of Classes integration
+(`docs/schedule-of-classes.md`), and the agent's tools in `lib/tools/registry.ts` use both. Answers
+cite each source separately rather than merging schedule data and degree requirements.

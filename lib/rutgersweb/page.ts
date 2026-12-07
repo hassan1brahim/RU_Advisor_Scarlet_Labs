@@ -2,16 +2,16 @@
 
 import { clean } from "@/lib/websearch/normalize";
 
-export const MAX_PAGE_CHARS = 6000;
-export const MAX_LINKS = 15;
+const MAX_PAGE_CHARS = 6000;
+const MAX_LINKS = 15;
 const MAX_BYTES = 1_500_000;
 const MAX_REDIRECTS = 3;
 const TIMEOUT_MS = 10_000;
 const CACHE_TTL_MS = 6 * 3600 * 1000;
 
-export type PageStatus = "ok" | "not_allowed" | "not_found" | "not_readable" | "error";
+type PageStatus = "ok" | "not_allowed" | "not_found" | "not_readable" | "error";
 
-export interface RutgersPage {
+interface RutgersPage {
   status: PageStatus;
   url: string;
   title: string;

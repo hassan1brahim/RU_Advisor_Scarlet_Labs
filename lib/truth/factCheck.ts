@@ -22,7 +22,7 @@ export type FactsResult =
 /** Every course in `term` whose subject:number is `shortCode` (several schools can share one). */
 export type FactsLookup = (term: SocTerm, shortCode: string) => Promise<FactsResult>;
 
-export interface FactCheckInput {
+interface FactCheckInput {
   answer: string;
   /** Prior turns plus the latest question: where the student says what they've taken. */
   userMessages: string[];
@@ -33,7 +33,7 @@ export interface FactCheckInput {
   lookup: FactsLookup;
 }
 
-export interface FactCheckResult {
+interface FactCheckResult {
   status: "pass" | "fail" | "skipped";
   problems: string[];
   step: ChatStep;

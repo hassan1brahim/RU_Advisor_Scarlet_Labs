@@ -1,9 +1,9 @@
 import type { SourceType, WebResult } from "./types";
 
 export const MAX_RESULTS = 5;
-export const MAX_EXCERPT = 300;
-export const MAX_TITLE = 150;
-export const MIN_REDDIT_EXCERPT = 60;
+const MAX_EXCERPT = 300;
+const MAX_TITLE = 150;
+const MIN_REDDIT_EXCERPT = 60;
 
 const STOPWORDS = new Set([
   "the", "and", "for", "how", "what", "when", "where", "who", "why", "does",
@@ -26,12 +26,11 @@ export function clean(s: unknown): string {
   let t = typeof s === "string" ? s : "";
   t = t.replace(/<[^>]+>/g, "");
   t = t.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (m) => ENTITIES[m] ?? m);
-  // eslint-disable-next-line no-control-regex
   t = t.replace(/[\x00-\x1f\x7f]/g, " ");
   return t.split(/\s+/).filter(Boolean).join(" ");
 }
 
-export function clip(s: string, n: number = MAX_EXCERPT): string {
+function clip(s: string, n: number = MAX_EXCERPT): string {
   return s.length <= n ? s : s.slice(0, n - 1) + "…";
 }
 
